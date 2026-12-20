@@ -86,9 +86,9 @@ function openModal() {
   $("tieball-auth-config-warning").hidden = configured;
   $("tieball-auth-form").hidden = !configured;
   $("tieball-auth-reset").hidden = !configured;
-  $("tieball-auth-divider").hidden = !configured;
-  $("tieball-auth-google").hidden = !configured;
-  $("tieball-auth-facebook").hidden = !configured;
+  $("tieball-auth-divider").hidden = true;
+  $("tieball-auth-google").hidden = true; // OAuth providers need separate provider credentials.
+  $("tieball-auth-facebook").hidden = true;
   $("tieball-auth-switch").hidden = !configured;
   $("tieball-auth-subtitle").textContent = currentUser ? "You are signed in." : "Sign in to your player account, or continue as a guest.";
   if (!configured) setMessage("Guest mode is available. Configure Supabase to activate accounts.");
@@ -122,9 +122,9 @@ function renderUser(user) {
     signOutButton.hidden = true;
     $("tieball-auth-form").hidden = !configured;
     $("tieball-auth-reset").hidden = !configured;
-    $("tieball-auth-divider").hidden = !configured;
-    $("tieball-auth-google").hidden = !configured;
-    $("tieball-auth-facebook").hidden = !configured;
+    $("tieball-auth-divider").hidden = true;
+    $("tieball-auth-google").hidden = true;
+    $("tieball-auth-facebook").hidden = true;
     $("tieball-auth-switch").hidden = !configured;
   }
 }
