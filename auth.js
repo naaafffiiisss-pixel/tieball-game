@@ -128,9 +128,37 @@ function renderUser(user) {
     $("tieball-auth-switch").hidden = !configured;
   }
 }
+
+let pendingActionTarget = null;
+let guestMode = false;
+let replayingAction = false;
+
+function resumePendingAction() {
+  const target = pendingActionTarget;
+  pendingActionTarget = null;
+  if (!target || !target.isConnected) return;
+  replayingAction = true;
+  target.click();
+  replayingAction = false;
+}
+
+// Open the account dialog before a player enters or advances through gameplay.
+// If the player chooses Guest, the original action continues without another prompt.
+document.addEventListener("click", event => {
+  if (replayingAction || currentUser || guestMode) return;
+  const target = event.target instanceof Element
+    ? event.target.closest(".tournament-card, .team-card, #btn-start-match")
+    : null;
+  if (!target) return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+  pendingActionTarget = target;
+  openModal();
+}, true);
+
 trigger.addEventListener("click", openModal);
 $("tieball-auth-close").addEventListener("click", closeModal);
-$("tieball-auth-guest").addEventListener("click", closeModal);
+$("tieball-auth-guest").addEventListener("click", () => { guestMode = true; closeModal(); resumePendingAction(); });
 modal.addEventListener("click", e => { if (e.target === modal) closeModal(); });
 document.addEventListener("keydown", e => { if (e.key === "Escape") closeModal(); });
 $("tieball-auth-switch").addEventListener("click", () => setMode(mode === "signin" ? "signup" : "signin"));
@@ -153,7 +181,7 @@ $("tieball-auth-form").addEventListener("submit", async e => {
     } else {
       renderUser(result.data.user);
       setMessage("Successfully signed in.");
-      setTimeout(closeModal, 700);
+      setTimeout(() => { closeModal(); resumePendingAction(); }, 700);
     }
   } catch (error) { setMessage(error.message || "Authentication failed."); }
   finally { submit.disabled = false; }
