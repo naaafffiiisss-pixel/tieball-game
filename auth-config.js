@@ -1,5 +1,5 @@
 // TIEBALL authentication configuration
-// Create a Supabase project, then paste its Project URL and anon/public key below.
-// Never put a Supabase service_role key in a browser file.
-export const SUPABASE_URL = "";
-export const SUPABASE_ANON_KEY = "";
+// Supabase publishable key is safe to expose in a browser app.
+// Never put a service_role or secret key in this file.
+export const SUPABASE_URL = "https://ojiqhxtojwsohiaxnzza.supabase.co";
+export const SUPABASE_ANON_KEY = "sb_publishable_DP8tS9drhNLk15O2MfoeWA_rqHJvhNK";
