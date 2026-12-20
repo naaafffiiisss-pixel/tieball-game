@@ -1,0 +1,2771 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, maximum-scale=1.0">
+    <title>TIEBALL</title>
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            margin: 0; padding: 0; overflow: hidden;
+            background-color: #0b1120;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            touch-action: none;
+            color: #ffffff;
+        }
+
+        /* --- 3D Canvas --- */
+        #game-canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 1; }
+
+        /* --- UI Overlays --- */
+        .overlay {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: linear-gradient(145deg, rgba(11, 17, 32, 0.96) 0%, rgba(22, 33, 62, 0.95) 100%);
+            z-index: 20; display: none; overflow-y: auto; padding: 16px 20px 50px;
+            touch-action: pan-y;
+        }
+        .overlay.active { display: block; }
+
+        /* --- Top Header Bar --- */
+        .top-header {
+            max-width: 1050px; margin: 0 auto 20px;
+            display: flex; justify-content: space-between; align-items: center; gap: 12px;
+            padding: 12px 18px;
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid rgba(255, 215, 0, 0.25);
+            border-radius: 16px;
+            backdrop-filter: blur(10px);
+        }
+        .brand-title {
+            display: flex; align-items: center; gap: 10px;
+            font-size: 1.25rem; font-weight: 800; color: #FFD700;
+            text-shadow: 0 2px 6px rgba(0,0,0,0.6);
+        }
+        .header-actions { display: flex; align-items: center; gap: 10px; }
+
+        .icon-btn {
+            background: rgba(255, 255, 255, 0.1);
+            color: #fff; border: 1px solid rgba(255, 255, 255, 0.2);
+            padding: 8px 14px; border-radius: 10px; cursor: pointer;
+            font-size: 0.92rem; font-weight: 600;
+            display: inline-flex; align-items: center; gap: 6px;
+            transition: 0.2s;
+        }
+        .icon-btn:hover { background: rgba(255, 215, 0, 0.2); border-color: #FFD700; color: #FFD700; }
+
+        h1, h2, h3 { text-align: center; color: #FFD700; text-shadow: 2px 2px 4px #000; margin: 0 0 10px; }
+        .subtitle { text-align: center; color: #cbd5e1; margin: 0 0 24px; font-size: 0.98rem; }
+
+        /* --- Tournament Cards Grid --- */
+        .tournament-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+            gap: 18px;
+            max-width: 1050px;
+            margin: 0 auto;
+        }
+        .tournament-card {
+            background: linear-gradient(160deg, rgba(255,255,255,0.09) 0%, rgba(255,255,255,0.03) 100%);
+            border: 2px solid rgba(255,255,255,0.12);
+            border-radius: 16px;
+            padding: 20px;
+            cursor: pointer;
+            transition: transform 0.25s, border-color 0.25s, box-shadow 0.25s;
+            display: flex; flex-direction: column; gap: 10px;
+            position: relative; overflow: hidden;
+        }
+        .tournament-card:hover {
+            transform: translateY(-4px);
+            border-color: #FFD700;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.45);
+        }
+        .tournament-card.featured {
+            border-color: rgba(255, 215, 0, 0.55);
+            background: linear-gradient(160deg, rgba(255, 215, 0, 0.16) 0%, rgba(233, 69, 96, 0.12) 100%);
+        }
+        .t-badge {
+            display: inline-block; align-self: flex-start;
+            font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;
+            padding: 4px 10px; border-radius: 999px;
+            background: rgba(255, 215, 0, 0.18); color: #FFD700;
+            border: 1px solid rgba(255, 215, 0, 0.35);
+        }
+        .t-icon { font-size: 2.2rem; line-height: 1; }
+        .t-name { font-size: 1.2rem; font-weight: 800; color: #fff; }
+        .t-desc { font-size: 0.86rem; color: #cbd5e1; line-height: 1.4; flex: 1; }
+        .t-meta {
+            display: flex; justify-content: space-between; align-items: center;
+            font-size: 0.8rem; color: #94a3b8; padding-top: 8px;
+            border-top: 1px solid rgba(255,255,255,0.1);
+        }
+
+        /* --- Team Selection --- */
+        .team-toolbar {
+            max-width: 1050px; margin: 0 auto 18px;
+            display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;
+        }
+        .search-input {
+            flex: 1; min-width: 220px; max-width: 360px;
+            padding: 10px 14px; border-radius: 10px;
+            border: 1px solid rgba(255,255,255,0.2);
+            background: rgba(0,0,0,0.4); color: #fff; font-size: 0.95rem;
+            outline: none;
+        }
+        .search-input:focus { border-color: #FFD700; }
+        .grid-container {
+            display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 12px;
+            max-width: 1050px; margin: 0 auto; padding-bottom: 50px;
+        }
+        .team-card {
+            background: rgba(255,255,255,0.08); border: 2px solid rgba(255,255,255,0.12); border-radius: 12px;
+            padding: 10px 8px; text-align: center; cursor: pointer; transition: 0.22s;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+        }
+        .team-card:hover { background: rgba(255,255,255,0.18); border-color: #FFD700; transform: translateY(-2px) scale(1.03); }
+        .team-card img { width: 64px; height: 42px; object-fit: cover; border-radius: 4px; box-shadow: 0 2px 6px rgba(0,0,0,0.5); }
+        .team-card .team-name { margin-top: 8px; font-size: 0.82rem; font-weight: 700; line-height: 1.25; }
+        .team-card .team-conf { margin-top: 3px; font-size: 0.68rem; color: #94a3b8; }
+
+        /* --- Bracket & Group Stage View --- */
+        #bracket-container { max-width: 780px; margin: 0 auto; text-align: center; }
+        .stage-pill {
+            display: inline-block; padding: 5px 14px; border-radius: 999px;
+            background: rgba(233, 69, 96, 0.25); border: 1px solid #e94560;
+            color: #ff8fa3; font-size: 0.85rem; font-weight: 700; margin-bottom: 10px;
+        }
+        .match-box {
+            background: rgba(0,0,0,0.55); border: 2px solid #FFD700; border-radius: 14px;
+            padding: 18px; margin: 14px auto 20px; display: flex; justify-content: space-between; align-items: center;
+        }
+        .match-team { display: flex; flex-direction: column; align-items: center; width: 42%; }
+        .match-team img { width: 64px; height: 42px; object-fit: cover; border-radius: 4px; margin-bottom: 8px; box-shadow: 0 3px 8px rgba(0,0,0,0.5); }
+        .match-team div { font-weight: 700; font-size: 1rem; }
+        .vs-text { font-size: 1.5rem; font-weight: 900; color: #e94560; }
+
+        .standings-card {
+            background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.14);
+            border-radius: 14px; padding: 14px; margin-top: 18px; text-align: left;
+            overflow-x: auto;
+        }
+        .standings-card h3 { text-align: left; font-size: 1rem; margin-bottom: 10px; }
+        table.standings-table { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
+        table.standings-table th, table.standings-table td {
+            padding: 8px 6px; border-bottom: 1px solid rgba(255,255,255,0.08); text-align: center;
+        }
+        table.standings-table th { color: #94a3b8; font-weight: 600; font-size: 0.78rem; }
+        table.standings-table td.team-col, table.standings-table th.team-col { text-align: left; }
+        table.standings-table tr.user-row { background: rgba(255, 215, 0, 0.16); font-weight: 700; color: #FFD700; }
+        table.standings-table tr.qualify-row td:first-child { border-left: 3px solid #22c55e; }
+        .mini-flag { width: 24px; height: 16px; object-fit: cover; border-radius: 2px; vertical-align: middle; margin-right: 6px; }
+
+        /* --- Visual Knockout Bracket --- */
+        .bracket-card {
+            background: rgba(255,255,255,0.05); border: 1px solid rgba(255,215,0,0.25);
+            border-radius: 14px; padding: 16px; margin-top: 20px; text-align: left;
+            overflow-x: auto;
+        }
+        .bracket-card h3 { text-align: left; font-size: 1.05rem; margin-bottom: 14px; color: #FFD700; }
+        .bracket-tree {
+            display: flex; gap: 18px; align-items: stretch; min-width: max-content; padding-bottom: 6px;
+        }
+        .bracket-round-col {
+            display: flex; flex-direction: column; justify-content: space-around; min-width: 195px; gap: 10px;
+        }
+        .bracket-round-header {
+            text-align: center; font-size: 0.78rem; font-weight: 700; text-transform: uppercase;
+            color: #94a3b8; letter-spacing: 0.5px; padding-bottom: 6px;
+            border-bottom: 1px solid rgba(255,255,255,0.12); margin-bottom: 4px;
+        }
+        .bracket-match {
+            background: rgba(0,0,0,0.45); border: 1px solid rgba(255,255,255,0.14);
+            border-radius: 10px; overflow: hidden;
+        }
+        .bracket-match.user-match { border-color: #FFD700; box-shadow: 0 0 12px rgba(255,215,0,0.2); }
+        .bracket-center-col {
+            display: flex; flex-direction: column; justify-content: center; gap: 14px;
+            min-width: 205px; padding: 0 8px;
+            border-left: 1px dashed rgba(255,215,0,0.25);
+            border-right: 1px dashed rgba(255,215,0,0.25);
+        }
+        .bracket-slot {
+            display: flex; justify-content: space-between; align-items: center; gap: 6px;
+            padding: 6px 8px; font-size: 0.78rem; border-bottom: 1px solid rgba(255,255,255,0.06);
+        }
+        .bracket-slot:last-child { border-bottom: none; }
+        .bracket-slot.winner { background: rgba(34, 197, 94, 0.16); font-weight: 700; color: #86efac; }
+        .bracket-slot.user-team { background: rgba(255, 215, 0, 0.2); font-weight: 800; color: #FFD700; }
+        .bracket-slot-left { display: flex; align-items: center; gap: 6px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+        .bracket-slot-score { font-weight: 700; color: #cbd5e1; flex-shrink: 0; }
+
+        .btn {
+            background: #e94560; color: white; border: none; padding: 12px 28px;
+            font-size: 1.08rem; border-radius: 25px; cursor: pointer; font-weight: bold;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.35); transition: 0.2s; margin: 8px 6px;
+        }
+        .btn:hover { background: #ff5270; transform: scale(1.04); }
+        .btn:active { transform: scale(0.96); }
+        .btn-secondary { background: rgba(255,255,255,0.14); border: 1px solid rgba(255,255,255,0.25); }
+        .btn-secondary:hover { background: rgba(255,255,255,0.24); }
+
+        /* --- Settings Modal --- */
+        .modal-backdrop {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.72); z-index: 60;
+            display: none; justify-content: center; align-items: center; padding: 16px;
+            backdrop-filter: blur(4px);
+        }
+        .modal-backdrop.open { display: flex; }
+        .modal-box {
+            width: 100%; max-width: 420px;
+            background: #16213e; border: 2px solid #FFD700; border-radius: 18px;
+            padding: 22px; box-shadow: 0 20px 50px rgba(0,0,0,0.6);
+        }
+        .modal-header {
+            display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;
+        }
+        .modal-header h2 { margin: 0; font-size: 1.3rem; }
+        .lang-list { display: flex; flex-direction: column; gap: 10px; }
+        .lang-option {
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 12px 14px; border-radius: 12px; cursor: pointer;
+            background: rgba(255,255,255,0.07); border: 2px solid transparent;
+            color: #fff; font-size: 1rem; font-weight: 600; transition: 0.2s;
+        }
+        .lang-option:hover { background: rgba(255,255,255,0.14); }
+        .lang-option.selected { border-color: #FFD700; background: rgba(255, 215, 0, 0.15); color: #FFD700; }
+
+        /* --- In-Game HUD --- */
+        #hud { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 10; display: none; }
+        .top-bar { display: flex; justify-content: space-between; align-items: center; padding: 10px 20px; background: rgba(0,0,0,0.72); }
+        .hud-team { display: flex; align-items: center; gap: 10px; }
+        .hud-team img { width: 45px; height: 30px; object-fit: cover; border-radius: 3px; }
+        .hud-score { font-size: 2rem; font-weight: bold; color: #FFD700; margin: 0 12px; }
+
+        .penalty-dots { display: flex; gap: 5px; margin-top: 5px; }
+        .dot { width: 12px; height: 12px; border-radius: 50%; background: #555; border: 1px solid #fff; }
+        .dot.goal { background: #00FF00; }
+        .dot.miss { background: #FF0000; }
+
+        #turn-indicator {
+            position: absolute; top: 82px; left: 50%; transform: translateX(-50%);
+            background: rgba(233, 69, 96, 0.9); padding: 8px 20px; border-radius: 20px;
+            font-size: 1.05rem; font-weight: bold; animation: pulse 1.5s infinite; text-shadow: 1px 1px 2px #000;
+            white-space: nowrap;
+        }
+
+        #message-box {
+            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%) scale(0.5);
+            font-size: 3.6rem; font-weight: 900; color: #FFF; text-shadow: 3px 3px 10px #000;
+            opacity: 0; transition: all 0.3s ease-out; text-align: center;
+        }
+        #message-box.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+
+        @keyframes pulse { 0% { transform: translateX(-50%) scale(1); } 50% { transform: translateX(-50%) scale(1.05); } 100% { transform: translateX(-50%) scale(1); } }
+
+        #loading { position: fixed; top:0; left:0; width:100%; height:100%; background:#0b1120; z-index:100; display:flex; justify-content:center; align-items:center; font-size:1.6rem; }
+
+        @media (max-width: 600px) {
+            .hud-score { font-size: 1.5rem; margin: 0 6px; }
+            .hud-team img { width: 34px; height: 22px; }
+            .brand-title { font-size: 1.05rem; }
+            #message-box { font-size: 2.5rem; }
+        }
+    </style>
+</head>
+<body>
+    <div id="loading">Loading...</div>
+
+    <!-- 1. Home Screen: Tournament Categories -->
+    <div id="screen-home" class="overlay active">
+        <div class="top-header">
+            <div class="brand-title">⚽ <span data-i18n="appTitle">টাইবল</span></div>
+            <div class="header-actions">
+                <button class="icon-btn" id="btn-open-settings" onclick="openSettings()">⚙️ <span data-i18n="settings">সেটিংস</span></button>
+            </div>
+        </div>
+        <h1 data-i18n="chooseTournament">টুর্নামেন্ট নির্বাচন করুন</h1>
+        <p class="subtitle" data-i18n="chooseTournamentSub">গ্রুপ পর্ব ও নকআউট রাউন্ড খেলে চ্যাম্পিয়ন হওয়ার জন্য একটি টুর্নামেন্ট বেছে নিন</p>
+        <div class="tournament-grid" id="tournament-grid"></div>
+    </div>
+
+    <!-- 2. Team Selection Screen (Filtered by Selected Tournament) -->
+    <div id="screen-select" class="overlay">
+        <div class="top-header">
+            <div class="brand-title" id="select-tournament-title">🏆 Tournament</div>
+            <div class="header-actions">
+                <button class="icon-btn" onclick="goHome()">← <span data-i18n="back">ফিরে যান</span></button>
+                <button class="icon-btn" onclick="openSettings()">⚙️ <span data-i18n="settings">সেটিংস</span></button>
+            </div>
+        </div>
+        <h1 data-i18n="selectTeam">আপনার দল নির্বাচন করুন</h1>
+        <div class="team-toolbar">
+            <div id="eligible-count" style="color:#cbd5e1; font-size:0.92rem;"></div>
+            <input type="text" id="team-search" class="search-input" placeholder="Search country..." oninput="filterTeams()">
+        </div>
+        <div class="grid-container" id="team-grid"></div>
+    </div>
+
+    <!-- 3. Group Stage / Knockout Bracket Screen -->
+    <div id="screen-bracket" class="overlay">
+        <div class="top-header">
+            <div class="brand-title" id="bracket-tournament-title">🏆 Tournament</div>
+            <div class="header-actions">
+                <button class="icon-btn" onclick="goHome()">🏠 <span data-i18n="home">হোম</span></button>
+                <button class="icon-btn" onclick="openSettings()">⚙️ <span data-i18n="settings">সেটিংস</span></button>
+            </div>
+        </div>
+        <div id="bracket-container">
+            <div class="stage-pill" id="stage-pill">GROUP STAGE</div>
+            <h1 id="round-title">রাউন্ড অফ ১৬</h1>
+            <div class="match-box">
+                <div class="match-team" id="bracket-team1">
+                    <img src="" alt="Team 1">
+                    <div id="bracket-name1">Team 1</div>
+                </div>
+                <div class="vs-text">VS</div>
+                <div class="match-team" id="bracket-team2">
+                    <img src="" alt="Team 2">
+                    <div id="bracket-name2">Team 2</div>
+                </div>
+            </div>
+            <button class="btn" id="btn-start-match" onclick="handleBracketPrimaryButton()" data-i18n="startMatch">ম্যাচ শুরু করুন</button>
+            <div id="group-standings-wrap"></div>
+        </div>
+    </div>
+
+    <!-- 4. End / Result Screen (Champion or Eliminated) -->
+    <div id="screen-result" class="overlay">
+        <div id="result-content" style="max-width:560px; margin:60px auto; text-align:center;"></div>
+    </div>
+
+    <!-- 5. Settings Modal -->
+    <div id="settings-modal" class="modal-backdrop" onclick="if(event.target===this) closeSettings()">
+        <div class="modal-box">
+            <div class="modal-header">
+                <h2 data-i18n="selectLanguage">ভাষা নির্বাচন করুন</h2>
+                <button class="icon-btn" onclick="closeSettings()">✕</button>
+            </div>
+            <div class="lang-list" id="lang-list"></div>
+        </div>
+    </div>
+
+    <!-- 6. In-Game HUD -->
+    <div id="hud">
+        <div class="top-bar">
+            <div class="hud-team">
+                <img id="hud-img1" src="">
+                <div>
+                    <div id="hud-name1">Team 1</div>
+                    <div class="penalty-dots" id="dots1"></div>
+                </div>
+                <div class="hud-score" id="score1">0</div>
+            </div>
+            <div style="font-weight:bold; color:white;">VS</div>
+            <div class="hud-team">
+                <div class="hud-score" id="score2">0</div>
+                <div style="text-align: right;">
+                    <div id="hud-name2">Team 2</div>
+                    <div class="penalty-dots" id="dots2" style="justify-content: flex-end;"></div>
+                </div>
+                <img id="hud-img2" src="">
+            </div>
+        </div>
+        <div id="turn-indicator">Your turn to shoot</div>
+        <div id="message-box">GOAL!</div>
+    </div>
+
+    <!-- 3D Canvas Container -->
+    <div id="game-canvas"></div>
+
+    <!-- Three.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+    <script>
+        // --- 5 LANGUAGES & TRANSLATIONS ---
+        const LANGUAGES = [
+            { code: 'bn', label: 'বাংলা (Bengali)', flag: '🇧🇩' },
+            { code: 'en', label: 'English', flag: '🇬🇧' },
+            { code: 'es', label: 'Español (Spanish)', flag: '🇪🇸' },
+            { code: 'pt', label: 'Português (Portuguese)', flag: '🇧🇷' },
+            { code: 'hi', label: 'हिन्दी (Hindi)', flag: '🇮🇳' }
+        ];
+
+        const I18N = {
+            bn: {
+                appTitle: "টাইবল",
+                settings: "সেটিংস",
+                selectLanguage: "ভাষা নির্বাচন করুন",
+                chooseTournament: "টুর্নামেন্ট নির্বাচন করুন",
+                chooseTournamentSub: "গ্রুপ পর্ব ও নকআউট রাউন্ড খেলে চ্যাম্পিয়ন হওয়ার জন্য একটি টুর্নামেন্ট বেছে নিন",
+                selectTeam: "আপনার দল নির্বাচন করুন",
+                back: "ফিরে যান",
+                home: "হোম",
+                searchPlaceholder: "দেশের নাম খুঁজুন...",
+                eligibleTeams: "যোগ্য দল:",
+                startMatch: "ম্যাচ শুরু করুন",
+                groupStage: "গ্রুপ পর্ব",
+                knockoutStage: "নকআউট পর্ব",
+                matchday: "ম্যাচডে",
+                group: "গ্রুপ",
+                round32: "রাউন্ড অফ ৩২",
+                round16: "রাউন্ড অফ ১৬",
+                quarterFinals: "কোয়ার্টার ফাইনাল",
+                semiFinals: "সেমিফাইনাল",
+                final: "ফাইনাল",
+                standingsTitle: "পয়েন্ট টেবিল",
+                tournamentBracket: "টুর্নামেন্ট ব্র্যাকেট",
+                tbd: "নির্ধারিত হয়নি",
+                colTeam: "দল", colP: "খেলা", colW: "জয়", colD: "ড্র", colL: "হার", colGF: "গোল+", colGA: "গোল-", colPts: "পয়েন্ট",
+                draw: "ম্যাচ ড্র!",
+                groupStageComplete: "গ্রুপ পর্ব সমাপ্ত",
+                goToKnockout: "নকআউট পর্বে যান →",
+                viewResult: "ফলাফল দেখুন",
+                qualifiedMsg: "অভিনন্দন! আপনার দল নকআউট পর্বে উঠেছে।",
+                shootTurn: "আপনার শট মারার পালা (ট্যাপ করুন)",
+                saveTurn: "আপনার সেভ করার পালা (ডাইভ দিতে ট্যাপ করুন)",
+                goal: "গোল!!!",
+                save: "দুর্দান্ত সেভ!",
+                miss: "মিস!",
+                suddenDeath: "সাডেন ডেথ শুরু!",
+                youWin: "আপনি জিতেছেন!",
+                youLose: "আপনি হেরেছেন!",
+                gameOver: "গেম ওভার",
+                eliminatedGroup: "আপনি গ্রুপ পর্ব থেকে বিদায় নিয়েছেন।",
+                eliminatedKnockout: "আপনি টুর্নামেন্ট থেকে বিদায় নিয়েছেন।",
+                champion: "চ্যাম্পিয়ন!",
+                wonTrophy: "শিরোপা জিতেছে",
+                playAgain: "আবার খেলুন",
+                loading: "গেম লোড হচ্ছে...",
+                tournaments: {
+                    world_cup: { name: "বিশ্বকাপ", badge: "গ্লোবাল • ২১২ দেশ", desc: "বিশ্বের সকল ফিফা সদস্য দেশ (বাংলাদেশসহ)। গ্রুপ পর্ব থেকে রাউন্ড অফ ৩২, ১৬, কোয়ার্টার, সেমি ও ফাইনাল।" },
+                    afc: { name: "এএফসি এশিয়ান কাপ", badge: "AFC • এশিয়া", desc: "শুধুমাত্র এশিয়ান (AFC) দেশগুলোর টুর্নামেন্ট। গ্রুপ পর্ব ও নকআউট রাউন্ড।" },
+                    uefa: { name: "উয়েফা ইউরো", badge: "UEFA • ইউরোপ", desc: "শুধুমাত্র ইউরোপীয় (UEFA) দেশগুলোর মর্যাদাপূর্ণ টুর্নামেন্ট।" },
+                    conmebol: { name: "কোপা আমেরিকা", badge: "CONMEBOL • দক্ষিণ আমেরিকা", desc: "শুধুমাত্র দক্ষিণ আমেরিকার (CONMEBOL) দেশগুলোর লড়াই।" },
+                    caf: { name: "আফকন (AFCON)", badge: "CAF • আফ্রিকা", desc: "আফ্রিকা কাপ অফ নেশনস — শুধুমাত্র আফ্রিকান (CAF) দেশগুলোর জন্য।" },
+                    concacaf: { name: "কনকাকাফ গোল্ড কাপ", badge: "CONCACAF • উত্তর/মধ্য আমেরিকা", desc: "উত্তর, মধ্য আমেরিকা ও ক্যারিবিয়ান (CONCACAF) দেশগুলোর চ্যাম্পিয়নশিপ।" },
+                    ofc: { name: "ওএফসি নেশনস কাপ", badge: "OFC • ওশেনিয়া", desc: "শুধুমাত্র ওশেনিয়া (OFC) অঞ্চলের দেশগুলোর টুর্নামেন্ট।" }
+                }
+            },
+            en: {
+                appTitle: "TIEBALL",
+                settings: "Settings",
+                selectLanguage: "Select Language",
+                chooseTournament: "Choose a Tournament",
+                chooseTournamentSub: "Pick a continental or world championship and win from the group stage to the final",
+                selectTeam: "Select Your Team",
+                back: "Back",
+                home: "Home",
+                searchPlaceholder: "Search country...",
+                eligibleTeams: "Eligible Teams:",
+                startMatch: "Start Match",
+                groupStage: "GROUP STAGE",
+                knockoutStage: "KNOCKOUT STAGE",
+                matchday: "Matchday",
+                group: "Group",
+                round32: "Round of 32",
+                round16: "Round of 16",
+                quarterFinals: "Quarter-finals",
+                semiFinals: "Semi-finals",
+                final: "Final",
+                standingsTitle: "Group Standings",
+                tournamentBracket: "Tournament Bracket",
+                tbd: "TBD",
+                colTeam: "Team", colP: "P", colW: "W", colD: "D", colL: "L", colGF: "GF", colGA: "GA", colPts: "Pts",
+                draw: "DRAW!",
+                groupStageComplete: "Group Stage Complete",
+                goToKnockout: "Go to Knockout Stage →",
+                viewResult: "View Result",
+                qualifiedMsg: "Congratulations! Your team qualified for the knockout stage.",
+                shootTurn: "Your turn to shoot (Tap goal)",
+                saveTurn: "Your turn to save (Tap to dive)",
+                goal: "GOAL!!!",
+                save: "GREAT SAVE!",
+                miss: "MISS!",
+                suddenDeath: "SUDDEN DEATH!",
+                youWin: "YOU WIN!",
+                youLose: "YOU LOSE!",
+                gameOver: "Game Over",
+                eliminatedGroup: "You were eliminated in the group stage.",
+                eliminatedKnockout: "You have been knocked out of the tournament.",
+                champion: "CHAMPION!",
+                wonTrophy: "won the trophy",
+                playAgain: "Play Again",
+                loading: "Loading game...",
+                tournaments: {
+                    world_cup: { name: "World Cup", badge: "Global • All FIFA", desc: "All FIFA member nations worldwide (including Bangladesh). Group stage to Round of 32, 16, QF, SF & Final." },
+                    afc: { name: "AFC Asian Cup", badge: "AFC • Asia", desc: "Only Asian (AFC) nations compete through the group stage and knockout rounds." },
+                    uefa: { name: "UEFA Euro", badge: "UEFA • Europe", desc: "Only European (UEFA) nations compete for the European championship." },
+                    conmebol: { name: "Copa América", badge: "CONMEBOL • South America", desc: "Only South American (CONMEBOL) nations battle for the continental crown." },
+                    caf: { name: "AFCON (Africa Cup of Nations)", badge: "CAF • Africa", desc: "Only African (CAF) nations compete from the group stage to the final." },
+                    concacaf: { name: "CONCACAF Gold Cup", badge: "CONCACAF • N/C America & Caribbean", desc: "Only North, Central American & Caribbean (CONCACAF) nations compete." },
+                    ofc: { name: "OFC Nations Cup", badge: "OFC • Oceania", desc: "Only Oceania (OFC) nations compete for the regional trophy." }
+                }
+            },
+            es: {
+                appTitle: "TIEBALL",
+                settings: "Ajustes",
+                selectLanguage: "Seleccionar Idioma",
+                chooseTournament: "Elige un Torneo",
+                chooseTournamentSub: "Selecciona un torneo continental o mundial y gana desde la fase de grupos hasta la final",
+                selectTeam: "Selecciona Tu Equipo",
+                back: "Volver",
+                home: "Inicio",
+                searchPlaceholder: "Buscar país...",
+                eligibleTeams: "Equipos elegibles:",
+                startMatch: "Iniciar Partido",
+                groupStage: "FASE DE GRUPOS",
+                knockoutStage: "FASE ELIMINATORIA",
+                matchday: "Jornada",
+                group: "Grupo",
+                round32: "Dieciseisavos de Final",
+                round16: "Octavos de Final",
+                quarterFinals: "Cuartos de Final",
+                semiFinals: "Semifinales",
+                final: "Final",
+                standingsTitle: "Tabla de Posiciones",
+                tournamentBracket: "Cuadro del Torneo",
+                tbd: "Por definir",
+                colTeam: "Equipo", colP: "PJ", colW: "G", colD: "E", colL: "P", colGF: "GF", colGA: "GC", colPts: "Pts",
+                draw: "¡EMPATE!",
+                groupStageComplete: "Fase de Grupos Completada",
+                goToKnockout: "Ir a la Fase Eliminatoria →",
+                viewResult: "Ver Resultado",
+                qualifiedMsg: "¡Felicidades! Tu equipo clasificó a la fase eliminatoria.",
+                shootTurn: "Tu turno de patear (Toca)",
+                saveTurn: "Tu turno de atajar (Toca para saltar)",
+                goal: "¡¡¡GOL!!!",
+                save: "¡GRAN ATAJADA!",
+                miss: "¡FALLO!",
+                suddenDeath: "¡MUERTE SÚBITA!",
+                youWin: "¡GANASTE!",
+                youLose: "¡PERDISTE!",
+                gameOver: "Fin del Juego",
+                eliminatedGroup: "Fuiste eliminado en la fase de grupos.",
+                eliminatedKnockout: "Has quedado eliminado del torneo.",
+                champion: "¡CAMPEÓN!",
+                wonTrophy: "ganó el trofeo",
+                playAgain: "Jugar de Nuevo",
+                loading: "Cargando juego...",
+                tournaments: {
+                    world_cup: { name: "Copa del Mundo", badge: "Global • Todos FIFA", desc: "Todas las selecciones FIFA del mundo (incluido Bangladesh). Fase de grupos y eliminatorias hasta la final." },
+                    afc: { name: "Copa Asiática AFC", badge: "AFC • Asia", desc: "Solo selecciones asiáticas (AFC) compiten en fase de grupos y eliminatorias." },
+                    uefa: { name: "Eurocopa UEFA", badge: "UEFA • Europa", desc: "Solo selecciones europeas (UEFA) compiten por el título continental." },
+                    conmebol: { name: "Copa América", badge: "CONMEBOL • Sudamérica", desc: "Solo selecciones sudamericanas (CONMEBOL) compiten por la copa." },
+                    caf: { name: "AFCON (Copa Africana)", badge: "CAF • África", desc: "Solo selecciones africanas (CAF) compiten desde grupos hasta la final." },
+                    concacaf: { name: "Copa Oro CONCACAF", badge: "CONCACAF • Norte/Centroamérica", desc: "Solo selecciones de Norte, Centroamérica y el Caribe (CONCACAF)." },
+                    ofc: { name: "Copa de las Naciones OFC", badge: "OFC • Oceanía", desc: "Solo selecciones de Oceanía (OFC) compiten por el trofeo." }
+                }
+            },
+            pt: {
+                appTitle: "TIEBALL",
+                settings: "Configurações",
+                selectLanguage: "Selecionar Idioma",
+                chooseTournament: "Escolha um Torneio",
+                chooseTournamentSub: "Escolha um campeonato continental ou mundial e vença da fase de grupos até a final",
+                selectTeam: "Selecione Sua Seleção",
+                back: "Voltar",
+                home: "Início",
+                searchPlaceholder: "Buscar país...",
+                eligibleTeams: "Seleções elegíveis:",
+                startMatch: "Iniciar Partida",
+                groupStage: "FASE DE GRUPOS",
+                knockoutStage: "MATA-MATA",
+                matchday: "Rodada",
+                group: "Grupo",
+                round32: "Segunda Fase (32)",
+                round16: "Oitavas de Final",
+                quarterFinals: "Quartas de Final",
+                semiFinals: "Semifinais",
+                final: "Final",
+                standingsTitle: "Classificação do Grupo",
+                tournamentBracket: "Chaveamento do Torneio",
+                tbd: "A definir",
+                colTeam: "Seleção", colP: "J", colW: "V", colD: "E", colL: "D", colGF: "GP", colGA: "GC", colPts: "Pts",
+                draw: "EMPATE!",
+                groupStageComplete: "Fase de Grupos Concluída",
+                goToKnockout: "Ir para o Mata-Mata →",
+                viewResult: "Ver Resultado",
+                qualifiedMsg: "Parabéns! Sua seleção se classificou para o mata-mata.",
+                shootTurn: "Sua vez de chutar (Toque)",
+                saveTurn: "Sua vez de defender (Toque para pular)",
+                goal: "GOL!!!",
+                save: "GRANDE DEFESA!",
+                miss: "PARA FORA!",
+                suddenDeath: "MORTE SÚBITA!",
+                youWin: "VOCÊ VENCEU!",
+                youLose: "VOCÊ PERDEU!",
+                gameOver: "Fim de Jogo",
+                eliminatedGroup: "Você foi eliminado na fase de grupos.",
+                eliminatedKnockout: "Você foi eliminado do torneio.",
+                champion: "CAMPEÃO!",
+                wonTrophy: "conquistou o troféu",
+                playAgain: "Jogar Novamente",
+                loading: "Carregando jogo...",
+                tournaments: {
+                    world_cup: { name: "Copa do Mundo", badge: "Global • Todos FIFA", desc: "Todas as seleções da FIFA no mundo (incluindo Bangladesh). Fase de grupos e mata-mata até a final." },
+                    afc: { name: "Copa da Ásia AFC", badge: "AFC • Ásia", desc: "Apenas seleções asiáticas (AFC) jogam da fase de grupos até a final." },
+                    uefa: { name: "Eurocopa UEFA", badge: "UEFA • Europa", desc: "Apenas seleções europeias (UEFA) disputam o título europeu." },
+                    conmebol: { name: "Copa América", badge: "CONMEBOL • América do Sul", desc: "Apenas seleções sul-americanas (CONMEBOL) disputam a taça." },
+                    caf: { name: "AFCON (Copa Africana)", badge: "CAF • África", desc: "Apenas seleções africanas (CAF) competem pela taça continental." },
+                    concacaf: { name: "Copa Ouro CONCACAF", badge: "CONCACAF • Américas/Caribe", desc: "Apenas seleções da América do Norte, Central e Caribe (CONCACAF)." },
+                    ofc: { name: "Copa das Nações OFC", badge: "OFC • Oceania", desc: "Apenas seleções da Oceania (OFC) disputam o título." }
+                }
+            },
+            hi: {
+                appTitle: "TIEBALL",
+                settings: "सेटिंग्स",
+                selectLanguage: "भाषा चुनें",
+                chooseTournament: "टूर्नामेंट चुनें",
+                chooseTournamentSub: "ग्रुप स्टेज से फ़ाइनल तक खेलकर ट्रॉफ़ी जीतने के लिए एक टूर्नामेंट चुनें",
+                selectTeam: "अपनी टीम चुनें",
+                back: "वापस",
+                home: "होम",
+                searchPlaceholder: "देश खोजें...",
+                eligibleTeams: "योग्य टीमें:",
+                startMatch: "मैच शुरू करें",
+                groupStage: "ग्रुप स्टेज",
+                knockoutStage: "नॉकआउट राउंड",
+                matchday: "मैचडे",
+                group: "ग्रुप",
+                round32: "राउंड ऑफ़ 32",
+                round16: "राउंड ऑफ़ 16",
+                quarterFinals: "क्वार्टर फ़ाइनल",
+                semiFinals: "सेमीफ़ाइनल",
+                final: "फ़ाइनल",
+                standingsTitle: "ग्रुप अंक तालिका",
+                tournamentBracket: "टूर्नामेंट ब्रैकेट",
+                tbd: "तय होना बाकी",
+                colTeam: "टीम", colP: "मैच", colW: "जीत", colD: "ड्रॉ", colL: "हार", colGF: "गोल+", colGA: "गोल-", colPts: "अंक",
+                draw: "ड्रॉ!",
+                groupStageComplete: "ग्रुप स्टेज समाप्त",
+                goToKnockout: "नॉकआउट राउंड में जाएं →",
+                viewResult: "परिणाम देखें",
+                qualifiedMsg: "बधाई हो! आपकी टीम नॉकआउट राउंड में पहुंच गई है।",
+                shootTurn: "शॉट मारने की आपकी बारी (टैप करें)",
+                saveTurn: "सेव करने की आपकी बारी (डाइव के लिए टैप करें)",
+                goal: "गोल!!!",
+                save: "शानदार सेव!",
+                miss: "चूक गए!",
+                suddenDeath: "सडन डेथ शुरू!",
+                youWin: "आप जीत गए!",
+                youLose: "आप हार गए!",
+                gameOver: "गेम ओवर",
+                eliminatedGroup: "आप ग्रुप स्टेज से बाहर हो गए।",
+                eliminatedKnockout: "आप टूर्नामेंट से बाहर हो गए।",
+                champion: "चैंपियन!",
+                wonTrophy: "ने ट्रॉफ़ी जीती",
+                playAgain: "फिर से खेलें",
+                loading: "गेम लोड हो रहा है...",
+                tournaments: {
+                    world_cup: { name: "विश्व कप", badge: "वैश्विक • सभी FIFA", desc: "दुनिया के सभी FIFA सदस्य देश (बांग्लादेश सहित)। ग्रुप स्टेज से राउंड ऑफ़ 32, 16, क्वार्टर, सेमी और फ़ाइनल।" },
+                    afc: { name: "AFC एशियाई कप", badge: "AFC • एशिया", desc: "केवल एशियाई (AFC) देश ग्रुप स्टेज और नॉकआउट राउंड में खेल सकते हैं।" },
+                    uefa: { name: "UEFA यूरो", badge: "UEFA • यूरोप", desc: "केवल यूरोपीय (UEFA) देश यूरोपीय चैंपियनशिप के लिए खेलते हैं।" },
+                    conmebol: { name: "कोपा अमेरिका", badge: "CONMEBOL • दक्षिण अमेरिका", desc: "केवल दक्षिण अमेरिकी (CONMEBOL) देश खिताब के लिए खेलते हैं।" },
+                    caf: { name: "AFCON (अफ़्रीका कप)", badge: "CAF • अफ़्रीका", desc: "केवल अफ़्रीकी (CAF) देश ग्रुप स्टेज से फ़ाइनल तक खेलते हैं।" },
+                    concacaf: { name: "CONCACAF गोल्ड कप", badge: "CONCACAF • उत्तर/मध्य अमेरिका", desc: "केवल उत्तर, मध्य अमेरिका और कैरेबियाई (CONCACAF) देश खेलते हैं।" },
+                    ofc: { name: "OFC नेशंस कप", badge: "OFC • ओशिनिया", desc: "केवल ओशिनिया (OFC) क्षेत्र के देश इस टूर्नामेंट में खेलते हैं।" }
+                }
+            }
+        };
+
+        // --- ALL 212 FIFA COUNTRIES DATASET WITH EXACT FLAG URLS & CONFEDERATIONS ---
+        const BN_NAMES = {
+            "Bangladesh": "বাংলাদেশ", "India": "ভারত", "Pakistan": "পাকিস্তান", "Nepal": "নেপাল",
+            "Bhutan": "ভুটান", "Sri Lanka": "শ্রীলঙ্কা", "Maldives": "মালদ্বীপ", "Afghanistan": "আফগানিস্তান",
+            "Australia": "অস্ট্রেলিয়া", "Japan": "জাপান", "Korea Republic": "দক্ষিণ কোরিয়া", "Iran": "ইরান",
+            "Saudi Arabia": "সৌদি আরব", "Qatar": "কাতার", "Iraq": "ইরাক", "Jordan": "জর্ডান",
+            "Uzbekistan": "উজবেকিস্তান", "United Arab Emirates": "সংযুক্ত আরব আমিরাত", "China PR": "চীন",
+            "Indonesia": "ইন্দোনেশিয়া", "Malaysia": "মালয়েশিয়া", "Thailand": "থাইল্যান্ড", "Vietnam": "ভিয়েতনাম",
+            "Argentina": "আর্জেন্টিনা", "Brazil": "ব্রাজিল", "Colombia": "কলম্বিয়া", "Uruguay": "উরুগুয়ে",
+            "Ecuador": "ইকুয়েডর", "Paraguay": "প্যারাগুয়ে", "Chile": "চিলি", "Peru": "পেরু",
+            "Bolivia": "বলিভিয়া", "Venezuela": "ভেনেজুয়েলা",
+            "France": "ফ্রান্স", "Spain": "স্পেন", "England": "ইংল্যান্ড", "Germany": "জার্মানি",
+            "Portugal": "পর্তুগাল", "Netherlands": "নেদারল্যান্ডস", "Italy": "ইতালি", "Belgium": "বেলজিয়াম",
+            "Croatia": "ক্রোয়েশিয়া", "Switzerland": "সুইজারল্যান্ড", "Austria": "অস্ট্রিয়া", "Denmark": "ডেনমার্ক",
+            "Norway": "নরওয়ে", "Sweden": "সুইডেন", "Scotland": "স্কটল্যান্ড", "Türkiye": "তুরস্ক",
+            "Czechia": "চেকিয়া", "Bosnia and Herzegovina": "বসনিয়া ও হার্জেগোভিনা", "Poland": "পোল্যান্ড",
+            "Morocco": "মরক্কো", "Senegal": "সেনেগাল", "Egypt": "মিশর", "Nigeria": "নাইজেরিয়া",
+            "Algeria": "আলজেরিয়া", "Côte d'Ivoire": "আইভরি কোস্ট", "Cameroon": "ক্যামেরুন", "Ghana": "ঘানা",
+            "Tunisia": "তিউনিসিয়া", "South Africa": "দক্ষিণ আফ্রিকা", "Congo DR": "ডি.আর. কঙ্গো", "Cabo Verde": "কেপ ভার্দে",
+            "USA": "যুক্তরাষ্ট্র", "Mexico": "মেক্সিকো", "Canada": "কানাডা", "Panama": "পানামা",
+            "Costa Rica": "কোস্টা রিকা", "Jamaica": "জ্যামাইকা", "Haiti": "হাইতি", "Curaçao": "কিউরাসাও",
+            "New Zealand": "নিউজিল্যান্ড", "Fiji": "ফিজি"
+        };
+
+        const RAW_CONFEDERATION_TEAMS = {
+            AFC: [
+                ["Bangladesh", "https://flagcdn.com/w80/bd.png"],
+                ["Afghanistan", "https://flagcdn.com/w80/af.png"],
+                ["Australia", "https://flagcdn.com/w80/au.png"],
+                ["Bahrain", "https://flagcdn.com/w80/bh.png"],
+                ["Bhutan", "https://flagcdn.com/w80/bt.png"],
+                ["Brunei Darussalam", "https://flagcdn.com/w80/bn.png"],
+                ["Cambodia", "https://flagcdn.com/w80/kh.png"],
+                ["China PR", "https://flagcdn.com/w80/cn.png"],
+                ["Chinese Taipei", "https://flagcdn.com/w80/tw.png"],
+                ["Timor-Leste", "https://flagcdn.com/w80/tl.png"],
+                ["Guam", "https://flagcdn.com/w80/gu.png"],
+                ["Hong Kong, China", "https://flagcdn.com/w80/hk.png"],
+                ["India", "https://flagcdn.com/w80/in.png"],
+                ["Indonesia", "https://flagcdn.com/w80/id.png"],
+                ["Iran", "https://flagcdn.com/w80/ir.png"],
+                ["Iraq", "https://flagcdn.com/w80/iq.png"],
+                ["Japan", "https://flagcdn.com/w80/jp.png"],
+                ["Jordan", "https://flagcdn.com/w80/jo.png"],
+                ["Kuwait", "https://flagcdn.com/w80/kw.png"],
+                ["Kyrgyz Republic", "https://flagcdn.com/w80/kg.png"],
+                ["Laos", "https://flagcdn.com/w80/la.png"],
+                ["Lebanon", "https://flagcdn.com/w80/lb.png"],
+                ["Macau", "https://flagcdn.com/w80/mo.png"],
+                ["Malaysia", "https://flagcdn.com/w80/my.png"],
+                ["Maldives", "https://flagcdn.com/w80/mv.png"],
+                ["Mongolia", "https://flagcdn.com/w80/mn.png"],
+                ["Myanmar", "https://flagcdn.com/w80/mm.png"],
+                ["Nepal", "https://flagcdn.com/w80/np.png"],
+                ["North Korea (DPR Korea)", "https://flagcdn.com/w80/kp.png"],
+                ["Northern Mariana Islands", "https://flagcdn.com/w80/mp.png"],
+                ["Oman", "https://flagcdn.com/w80/om.png"],
+                ["Pakistan", "https://flagcdn.com/w80/pk.png"],
+                ["Palestine", "https://flagcdn.com/w80/ps.png"],
+                ["Philippines", "https://flagcdn.com/w80/ph.png"],
+                ["Qatar", "https://flagcdn.com/w80/qa.png"],
+                ["Saudi Arabia", "https://flagcdn.com/w80/sa.png"],
+                ["Singapore", "https://flagcdn.com/w80/sg.png"],
+                ["Korea Republic", "https://flagcdn.com/w80/kr.png"],
+                ["Sri Lanka", "https://flagcdn.com/w80/lk.png"],
+                ["Syria", "https://flagcdn.com/w80/sy.png"],
+                ["Tajikistan", "https://flagcdn.com/w80/tj.png"],
+                ["Thailand", "https://flagcdn.com/w80/th.png"],
+                ["Turkmenistan", "https://flagcdn.com/w80/tm.png"],
+                ["United Arab Emirates", "https://flagcdn.com/w80/ae.png"],
+                ["Uzbekistan", "https://flagcdn.com/w80/uz.png"],
+                ["Vietnam", "https://flagcdn.com/w80/vn.png"],
+                ["Yemen", "https://flagcdn.com/w80/ye.png"]
+            ],
+            UEFA: [
+                ["Albania", "https://flagcdn.com/w80/al.png"],
+                ["Andorra", "https://flagcdn.com/w80/ad.png"],
+                ["Armenia", "https://flagcdn.com/w80/am.png"],
+                ["Austria", "https://flagcdn.com/w80/at.png"],
+                ["Azerbaijan", "https://flagcdn.com/w80/az.png"],
+                ["Belarus", "https://flagcdn.com/w80/by.png"],
+                ["Belgium", "https://flagcdn.com/w80/be.png"],
+                ["Bosnia and Herzegovina", "https://flagcdn.com/w80/ba.png"],
+                ["Bulgaria", "https://flagcdn.com/w80/bg.png"],
+                ["Croatia", "https://flagcdn.com/w80/hr.png"],
+                ["Cyprus", "https://flagcdn.com/w80/cy.png"],
+                ["Czechia", "https://flagcdn.com/w80/cz.png"],
+                ["Denmark", "https://flagcdn.com/w80/dk.png"],
+                ["England", "https://flagcdn.com/w80/gb-eng.png"],
+                ["Estonia", "https://flagcdn.com/w80/ee.png"],
+                ["Faroe Islands", "https://flagcdn.com/w80/fo.png"],
+                ["Finland", "https://flagcdn.com/w80/fi.png"],
+                ["France", "https://flagcdn.com/w80/fr.png"],
+                ["Georgia", "https://flagcdn.com/w80/ge.png"],
+                ["Germany", "https://flagcdn.com/w80/de.png"],
+                ["Gibraltar", "https://flagcdn.com/w80/gi.png"],
+                ["Greece", "https://flagcdn.com/w80/gr.png"],
+                ["Hungary", "https://flagcdn.com/w80/hu.png"],
+                ["Iceland", "https://flagcdn.com/w80/is.png"],
+                ["Israel", "https://flagcdn.com/w80/il.png"],
+                ["Italy", "https://flagcdn.com/w80/it.png"],
+                ["Kazakhstan", "https://flagcdn.com/w80/kz.png"],
+                ["Kosovo", "https://flagcdn.com/w80/xk.png"],
+                ["Latvia", "https://flagcdn.com/w80/lv.png"],
+                ["Liechtenstein", "https://flagcdn.com/w80/li.png"],
+                ["Lithuania", "https://flagcdn.com/w80/lt.png"],
+                ["Luxembourg", "https://flagcdn.com/w80/lu.png"],
+                ["Malta", "https://flagcdn.com/w80/mt.png"],
+                ["Moldova", "https://flagcdn.com/w80/md.png"],
+                ["Montenegro", "https://flagcdn.com/w80/me.png"],
+                ["Netherlands", "https://flagcdn.com/w80/nl.png"],
+                ["North Macedonia", "https://flagcdn.com/w80/mk.png"],
+                ["Northern Ireland", "https://flagcdn.com/w80/gb-nir.png"],
+                ["Norway", "https://flagcdn.com/w80/no.png"],
+                ["Poland", "https://flagcdn.com/w80/pl.png"],
+                ["Portugal", "https://flagcdn.com/w80/pt.png"],
+                ["Republic of Ireland", "https://flagcdn.com/w80/ie.png"],
+                ["Romania", "https://flagcdn.com/w80/ro.png"],
+                ["Russia", "https://flagcdn.com/w80/ru.png"],
+                ["San Marino", "https://flagcdn.com/w80/sm.png"],
+                ["Scotland", "https://flagcdn.com/w80/gb-sct.png"],
+                ["Serbia", "https://flagcdn.com/w80/rs.png"],
+                ["Slovakia", "https://flagcdn.com/w80/sk.png"],
+                ["Slovenia", "https://flagcdn.com/w80/si.png"],
+                ["Spain", "https://flagcdn.com/w80/es.png"],
+                ["Sweden", "https://flagcdn.com/w80/se.png"],
+                ["Switzerland", "https://flagcdn.com/w80/ch.png"],
+                ["Türkiye", "https://flagcdn.com/w80/tr.png"],
+                ["Ukraine", "https://flagcdn.com/w80/ua.png"],
+                ["Wales", "https://flagcdn.com/w80/gb-wls.png"]
+            ],
+            CONMEBOL: [
+                ["Argentina", "https://flagcdn.com/w80/ar.png"],
+                ["Bolivia", "https://flagcdn.com/w80/bo.png"],
+                ["Brazil", "https://flagcdn.com/w80/br.png"],
+                ["Chile", "https://flagcdn.com/w80/cl.png"],
+                ["Colombia", "https://flagcdn.com/w80/co.png"],
+                ["Ecuador", "https://flagcdn.com/w80/ec.png"],
+                ["Paraguay", "https://flagcdn.com/w80/py.png"],
+                ["Peru", "https://flagcdn.com/w80/pe.png"],
+                ["Uruguay", "https://flagcdn.com/w80/uy.png"],
+                ["Venezuela", "https://flagcdn.com/w80/ve.png"]
+            ],
+            CAF: [
+                ["Algeria", "https://flagcdn.com/w80/dz.png"],
+                ["Angola", "https://flagcdn.com/w80/ao.png"],
+                ["Benin", "https://flagcdn.com/w80/bj.png"],
+                ["Botswana", "https://flagcdn.com/w80/bw.png"],
+                ["Burkina Faso", "https://flagcdn.com/w80/bf.png"],
+                ["Burundi", "https://flagcdn.com/w80/bi.png"],
+                ["Cabo Verde", "https://flagcdn.com/w80/cv.png"],
+                ["Cameroon", "https://flagcdn.com/w80/cm.png"],
+                ["Central African Republic", "https://flagcdn.com/w80/cf.png"],
+                ["Chad", "https://flagcdn.com/w80/td.png"],
+                ["Comoros", "https://flagcdn.com/w80/km.png"],
+                ["Congo", "https://flagcdn.com/w80/cg.png"],
+                ["Congo DR", "https://flagcdn.com/w80/cd.png"],
+                ["Côte d'Ivoire", "https://flagcdn.com/w80/ci.png"],
+                ["Djibouti", "https://flagcdn.com/w80/dj.png"],
+                ["Egypt", "https://flagcdn.com/w80/eg.png"],
+                ["Equatorial Guinea", "https://flagcdn.com/w80/gq.png"],
+                ["Eritrea", "https://flagcdn.com/w80/er.png"],
+                ["Eswatini", "https://flagcdn.com/w80/sz.png"],
+                ["Ethiopia", "https://flagcdn.com/w80/et.png"],
+                ["Gabon", "https://flagcdn.com/w80/ga.png"],
+                ["Gambia", "https://flagcdn.com/w80/gm.png"],
+                ["Ghana", "https://flagcdn.com/w80/gh.png"],
+                ["Guinea", "https://flagcdn.com/w80/gn.png"],
+                ["Guinea-Bissau", "https://flagcdn.com/w80/gw.png"],
+                ["Kenya", "https://flagcdn.com/w80/ke.png"],
+                ["Lesotho", "https://flagcdn.com/w80/ls.png"],
+                ["Liberia", "https://flagcdn.com/w80/lr.png"],
+                ["Libya", "https://flagcdn.com/w80/ly.png"],
+                ["Madagascar", "https://flagcdn.com/w80/mg.png"],
+                ["Malawi", "https://flagcdn.com/w80/mw.png"],
+                ["Mali", "https://flagcdn.com/w80/ml.png"],
+                ["Mauritania", "https://flagcdn.com/w80/mr.png"],
+                ["Mauritius", "https://flagcdn.com/w80/mu.png"],
+                ["Morocco", "https://flagcdn.com/w80/ma.png"],
+                ["Mozambique", "https://flagcdn.com/w80/mz.png"],
+                ["Namibia", "https://flagcdn.com/w80/na.png"],
+                ["Niger", "https://flagcdn.com/w80/ne.png"],
+                ["Nigeria", "https://flagcdn.com/w80/ng.png"],
+                ["Rwanda", "https://flagcdn.com/w80/rw.png"],
+                ["São Tomé and Príncipe", "https://flagcdn.com/w80/st.png"],
+                ["Senegal", "https://flagcdn.com/w80/sn.png"],
+                ["Seychelles", "https://flagcdn.com/w80/sc.png"],
+                ["Sierra Leone", "https://flagcdn.com/w80/sl.png"],
+                ["Somalia", "https://flagcdn.com/w80/so.png"],
+                ["South Africa", "https://flagcdn.com/w80/za.png"],
+                ["South Sudan", "https://flagcdn.com/w80/ss.png"],
+                ["Sudan", "https://flagcdn.com/w80/sd.png"],
+                ["Tanzania", "https://flagcdn.com/w80/tz.png"],
+                ["Togo", "https://flagcdn.com/w80/tg.png"],
+                ["Tunisia", "https://flagcdn.com/w80/tn.png"],
+                ["Uganda", "https://flagcdn.com/w80/ug.png"],
+                ["Zambia", "https://flagcdn.com/w80/zm.png"],
+                ["Zimbabwe", "https://flagcdn.com/w80/zw.png"]
+            ],
+            CONCACAF: [
+                ["Anguilla", "https://flagcdn.com/w80/ai.png"],
+                ["Antigua and Barbuda", "https://flagcdn.com/w80/ag.png"],
+                ["Aruba", "https://flagcdn.com/w80/aw.png"],
+                ["Bahamas", "https://flagcdn.com/w80/bs.png"],
+                ["Barbados", "https://flagcdn.com/w80/bb.png"],
+                ["Belize", "https://flagcdn.com/w80/bz.png"],
+                ["Bermuda", "https://flagcdn.com/w80/bm.png"],
+                ["British Virgin Islands", "https://flagcdn.com/w80/vg.png"],
+                ["Canada", "https://flagcdn.com/w80/ca.png"],
+                ["Cayman Islands", "https://flagcdn.com/w80/ky.png"],
+                ["Costa Rica", "https://flagcdn.com/w80/cr.png"],
+                ["Cuba", "https://flagcdn.com/w80/cu.png"],
+                ["Curaçao", "https://flagcdn.com/w80/cw.png"],
+                ["Dominica", "https://flagcdn.com/w80/dm.png"],
+                ["Dominican Republic", "https://flagcdn.com/w80/do.png"],
+                ["El Salvador", "https://flagcdn.com/w80/sv.png"],
+                ["Grenada", "https://flagcdn.com/w80/gd.png"],
+                ["Guatemala", "https://flagcdn.com/w80/gt.png"],
+                ["Guyana", "https://flagcdn.com/w80/gy.png"],
+                ["Haiti", "https://flagcdn.com/w80/ht.png"],
+                ["Honduras", "https://flagcdn.com/w80/hn.png"],
+                ["Jamaica", "https://flagcdn.com/w80/jm.png"],
+                ["Mexico", "https://flagcdn.com/w80/mx.png"],
+                ["Montserrat", "https://flagcdn.com/w80/ms.png"],
+                ["Nicaragua", "https://flagcdn.com/w80/ni.png"],
+                ["Panama", "https://flagcdn.com/w80/pa.png"],
+                ["Puerto Rico", "https://flagcdn.com/w80/pr.png"],
+                ["Saint Kitts and Nevis", "https://flagcdn.com/w80/kn.png"],
+                ["Saint Lucia", "https://flagcdn.com/w80/lc.png"],
+                ["Saint Vincent and the Grenadines", "https://flagcdn.com/w80/vc.png"],
+                ["Suriname", "https://flagcdn.com/w80/sr.png"],
+                ["Trinidad and Tobago", "https://flagcdn.com/w80/tt.png"],
+                ["Turks and Caicos Islands", "https://flagcdn.com/w80/tc.png"],
+                ["US Virgin Islands", "https://flagcdn.com/w80/vi.png"],
+                ["USA", "https://flagcdn.com/w80/us.png"]
+            ],
+            OFC: [
+                ["American Samoa", "https://flagcdn.com/w80/as.png"],
+                ["Cook Islands", "https://flagcdn.com/w80/ck.png"],
+                ["Fiji", "https://flagcdn.com/w80/fj.png"],
+                ["New Caledonia", "https://flagcdn.com/w80/nc.png"],
+                ["New Zealand", "https://flagcdn.com/w80/nz.png"],
+                ["Papua New Guinea", "https://flagcdn.com/w80/pg.png"],
+                ["Samoa", "https://flagcdn.com/w80/ws.png"],
+                ["Solomon Islands", "https://flagcdn.com/w80/sb.png"],
+                ["Tahiti", "https://flagcdn.com/w80/pf.png"],
+                ["Tonga", "https://flagcdn.com/w80/to.png"],
+                ["Vanuatu", "https://flagcdn.com/w80/vu.png"]
+            ]
+        };
+
+        const COUNTRY_KITS = {
+            // AFC - Asia
+            "Bangladesh": { home: "#006A4E", away: "#F42A41" },
+            "Afghanistan": { home: "#D32011", away: "#111111" },
+            "Australia": { home: "#FFCD00", away: "#00205B" },
+            "Bahrain": { home: "#CE1126", away: "#FFFFFF" },
+            "Bhutan": { home: "#FF6B00", away: "#0033A0" },
+            "Brunei Darussalam": { home: "#F7E017", away: "#111111" },
+            "Cambodia": { home: "#032EA1", away: "#FFFFFF" },
+            "China PR": { home: "#DE2910", away: "#FFDE00" },
+            "Chinese Taipei": { home: "#000095", away: "#FFFFFF" },
+            "Timor-Leste": { home: "#DA291C", away: "#FFC72C" },
+            "Guam": { home: "#0033A0", away: "#FFDF00" },
+            "Hong Kong, China": { home: "#EC1C24", away: "#FFFFFF" },
+            "India": { home: "#0066B2", away: "#FF9933" },
+            "Indonesia": { home: "#E70011", away: "#FFFFFF" },
+            "Iran": { home: "#FFFFFF", away: "#DA0000" },
+            "Iraq": { home: "#FFFFFF", away: "#007A3D" },
+            "Japan": { home: "#001D6E", away: "#FFFFFF" },
+            "Jordan": { home: "#CE1126", away: "#FFFFFF" },
+            "Kuwait": { home: "#007A3D", away: "#FFFFFF" },
+            "Kyrgyz Republic": { home: "#E8112D", away: "#FFED00" },
+            "Laos": { home: "#002868", away: "#CE1126" },
+            "Lebanon": { home: "#ED1C24", away: "#FFFFFF" },
+            "Macau": { home: "#007A5E", away: "#FFFFFF" },
+            "Malaysia": { home: "#FFCC00", away: "#001E5A" },
+            "Maldives": { home: "#D21034", away: "#007E3A" },
+            "Mongolia": { home: "#0055A4", away: "#DA2032" },
+            "Myanmar": { home: "#FECB00", away: "#34B233" },
+            "Nepal": { home: "#DC143C", away: "#003893" },
+            "North Korea (DPR Korea)": { home: "#ED1C27", away: "#FFFFFF" },
+            "Northern Mariana Islands": { home: "#0077C8", away: "#FFFFFF" },
+            "Oman": { home: "#DB161B", away: "#FFFFFF" },
+            "Pakistan": { home: "#01411C", away: "#FFFFFF" },
+            "Palestine": { home: "#FFFFFF", away: "#111111" },
+            "Philippines": { home: "#0038A8", away: "#FFFFFF" },
+            "Qatar": { home: "#8D1B3D", away: "#FFFFFF" },
+            "Saudi Arabia": { home: "#FFFFFF", away: "#006C35" },
+            "Singapore": { home: "#EF3340", away: "#FFFFFF" },
+            "Korea Republic": { home: "#CD2E3A", away: "#111111" },
+            "Sri Lanka": { home: "#8D153A", away: "#FFB81C" },
+            "Syria": { home: "#FFFFFF", away: "#CE1126" },
+            "Tajikistan": { home: "#CC0000", away: "#FFFFFF" },
+            "Thailand": { home: "#00247D", away: "#A51931" },
+            "Turkmenistan": { home: "#00966E", away: "#FFFFFF" },
+            "United Arab Emirates": { home: "#FFFFFF", away: "#C8102E" },
+            "Uzbekistan": { home: "#FFFFFF", away: "#0099B5" },
+            "Vietnam": { home: "#DA251D", away: "#FFFFFF" },
+            "Yemen": { home: "#CE1126", away: "#FFFFFF" },
+            // UEFA - Europe
+            "Albania": { home: "#E41E20", away: "#111111" },
+            "Andorra": { home: "#FBD014", away: "#10069F" },
+            "Armenia": { home: "#7A1C24", away: "#FFFFFF" },
+            "Austria": { home: "#FFFFFF", away: "#111111" },
+            "Azerbaijan": { home: "#0092BC", away: "#FFFFFF" },
+            "Belarus": { home: "#C8102E", away: "#FFFFFF" },
+            "Belgium": { home: "#E31837", away: "#FFD100" },
+            "Bosnia and Herzegovina": { home: "#002395", away: "#FFFFFF" },
+            "Bulgaria": { home: "#FFFFFF", away: "#00966E" },
+            "Croatia": { home: "#FF0000", away: "#171796" },
+            "Cyprus": { home: "#FFFFFF", away: "#0033A0" },
+            "Czechia": { home: "#D7141A", away: "#FFFFFF" },
+            "Denmark": { home: "#C60C30", away: "#FFFFFF" },
+            "England": { home: "#FFFFFF", away: "#1D2951" },
+            "Estonia": { home: "#0072CE", away: "#111111" },
+            "Faroe Islands": { home: "#FFFFFF", away: "#0065BD" },
+            "Finland": { home: "#FFFFFF", away: "#003580" },
+            "France": { home: "#002654", away: "#FFFFFF" },
+            "Georgia": { home: "#FFFFFF", away: "#DA291C" },
+            "Germany": { home: "#FFFFFF", away: "#A43492" },
+            "Gibraltar": { home: "#DC143C", away: "#FFFFFF" },
+            "Greece": { home: "#0D5EAF", away: "#FFFFFF" },
+            "Hungary": { home: "#CD2A3E", away: "#FFFFFF" },
+            "Iceland": { home: "#003897", away: "#D7282F" },
+            "Israel": { home: "#FFFFFF", away: "#0038B8" },
+            "Italy": { home: "#0066CC", away: "#FFFFFF" },
+            "Kazakhstan": { home: "#00AFCA", away: "#FFC61E" },
+            "Kosovo": { home: "#244AA5", away: "#FFFFFF" },
+            "Latvia": { home: "#9E3039", away: "#FFFFFF" },
+            "Liechtenstein": { home: "#002B7F", away: "#CE1126" },
+            "Lithuania": { home: "#FDB913", away: "#006A44" },
+            "Luxembourg": { home: "#EF3340", away: "#00A1DE" },
+            "Malta": { home: "#CF142B", away: "#FFFFFF" },
+            "Moldova": { home: "#0046AE", away: "#FFD100" },
+            "Montenegro": { home: "#D32027", away: "#FFFFFF" },
+            "Netherlands": { home: "#FF6600", away: "#21468B" },
+            "North Macedonia": { home: "#D82126", away: "#F8D117" },
+            "Northern Ireland": { home: "#009A49", away: "#00205B" },
+            "Norway": { home: "#BA0C2F", away: "#FFFFFF" },
+            "Poland": { home: "#FFFFFF", away: "#DC143C" },
+            "Portugal": { home: "#A6192E", away: "#006847" },
+            "Republic of Ireland": { home: "#169B62", away: "#FFFFFF" },
+            "Romania": { home: "#FCD116", away: "#CE1126" },
+            "Russia": { home: "#7A0026", away: "#FFFFFF" },
+            "San Marino": { home: "#5EB6E4", away: "#FFFFFF" },
+            "Scotland": { home: "#001E5A", away: "#E4007C" },
+            "Serbia": { home: "#C6363C", away: "#FFFFFF" },
+            "Slovakia": { home: "#FFFFFF", away: "#0B4EA2" },
+            "Slovenia": { home: "#FFFFFF", away: "#005DA4" },
+            "Spain": { home: "#AA151B", away: "#F1BF00" },
+            "Sweden": { home: "#FECC00", away: "#004B87" },
+            "Switzerland": { home: "#DA291C", away: "#FFFFFF" },
+            "Türkiye": { home: "#E30A17", away: "#FFFFFF" },
+            "Ukraine": { home: "#FFD500", away: "#0057B7" },
+            "Wales": { home: "#D30731", away: "#333F48" },
+            // CONMEBOL - South America
+            "Argentina": { home: "#75AADB", away: "#1E2952" },
+            "Bolivia": { home: "#007934", away: "#FFFFFF" },
+            "Brazil": { home: "#FFDF00", away: "#002776" },
+            "Chile": { home: "#D52B1E", away: "#FFFFFF" },
+            "Colombia": { home: "#FCD116", away: "#003087" },
+            "Ecuador": { home: "#FFD100", away: "#034EA2" },
+            "Paraguay": { home: "#D52B1E", away: "#0038A8" },
+            "Peru": { home: "#FFFFFF", away: "#C8102E" },
+            "Uruguay": { home: "#5CBFEB", away: "#FFFFFF" },
+            "Venezuela": { home: "#722F37", away: "#FFFFFF" },
+            // CAF - Africa
+            "Algeria": { home: "#FFFFFF", away: "#006233" },
+            "Angola": { home: "#CC092F", away: "#111111" },
+            "Benin": { home: "#FCD116", away: "#008751" },
+            "Botswana": { home: "#6CABDD", away: "#111111" },
+            "Burkina Faso": { home: "#009E49", away: "#EF2B2D" },
+            "Burundi": { home: "#CE1126", away: "#1EB53A" },
+            "Cabo Verde": { home: "#003893", away: "#CF2027" },
+            "Cameroon": { home: "#007A5E", away: "#FCD116" },
+            "Central African Republic": { home: "#003082", away: "#FFFFFF" },
+            "Chad": { home: "#002664", away: "#FECB00" },
+            "Comoros": { home: "#3A75C4", away: "#FFFFFF" },
+            "Congo": { home: "#009543", away: "#FBDE4A" },
+            "Congo DR": { home: "#007FFF", away: "#F7D618" },
+            "Côte d'Ivoire": { home: "#FF8200", away: "#FFFFFF" },
+            "Djibouti": { home: "#FFFFFF", away: "#6AB2E7" },
+            "Egypt": { home: "#CE1126", away: "#FFFFFF" },
+            "Equatorial Guinea": { home: "#FFFFFF", away: "#3E9A04" },
+            "Eritrea": { home: "#EA0437", away: "#4189DD" },
+            "Eswatini": { home: "#B10C24", away: "#3E5EB9" },
+            "Ethiopia": { home: "#078930", away: "#FCDD09" },
+            "Gabon": { home: "#FCD116", away: "#3A75C4" },
+            "Gambia": { home: "#CE1126", away: "#0C1C8C" },
+            "Ghana": { home: "#FFFFFF", away: "#CE1126" },
+            "Guinea": { home: "#CE1126", away: "#FCD116" },
+            "Guinea-Bissau": { home: "#CE1126", away: "#009E49" },
+            "Kenya": { home: "#BB0000", away: "#006600" },
+            "Lesotho": { home: "#00209F", away: "#FFFFFF" },
+            "Liberia": { home: "#BF0A30", away: "#002868" },
+            "Libya": { home: "#239E46", away: "#FFFFFF" },
+            "Madagascar": { home: "#007E3A", away: "#FC3D32" },
+            "Malawi": { home: "#CE1126", away: "#111111" },
+            "Mali": { home: "#14B53A", away: "#FCD116" },
+            "Mauritania": { home: "#006233", away: "#FFD700" },
+            "Mauritius": { home: "#EA2839", away: "#1A206D" },
+            "Morocco": { home: "#C1272D", away: "#FFFFFF" },
+            "Mozambique": { home: "#D21034", away: "#007168" },
+            "Namibia": { home: "#DC143C", away: "#003580" },
+            "Niger": { home: "#E05206", away: "#FFFFFF" },
+            "Nigeria": { home: "#008751", away: "#FFFFFF" },
+            "Rwanda": { home: "#00A1DE", away: "#20603D" },
+            "São Tomé and Príncipe": { home: "#12AD2B", away: "#FFCE00" },
+            "Senegal": { home: "#FFFFFF", away: "#00853F" },
+            "Seychelles": { home: "#003F87", away: "#FCD116" },
+            "Sierra Leone": { home: "#FFFFFF", away: "#1EB53A" },
+            "Somalia": { home: "#4189DD", away: "#FFFFFF" },
+            "South Africa": { home: "#FFB81C", away: "#007749" },
+            "South Sudan": { home: "#078930", away: "#FFFFFF" },
+            "Sudan": { home: "#FFFFFF", away: "#D21034" },
+            "Tanzania": { home: "#1EB53A", away: "#FCD116" },
+            "Togo": { home: "#8B1E41", away: "#FFCE00" },
+            "Tunisia": { home: "#FFFFFF", away: "#E70013" },
+            "Uganda": { home: "#D90000", away: "#FCDC04" },
+            "Zambia": { home: "#198A00", away: "#EF7D00" },
+            "Zimbabwe": { home: "#FFD200", away: "#006400" },
+            // CONCACAF
+            "Anguilla": { home: "#0055A4", away: "#FF7900" },
+            "Antigua and Barbuda": { home: "#CE1126", away: "#111111" },
+            "Aruba": { home: "#4189DD", away: "#F9D616" },
+            "Bahamas": { home: "#00778B", away: "#FFC72C" },
+            "Barbados": { home: "#00267F", away: "#FFC726" },
+            "Belize": { home: "#171696", away: "#D90F19" },
+            "Bermuda": { home: "#E03C31", away: "#FFFFFF" },
+            "British Virgin Islands": { home: "#00205B", away: "#FFFFFF" },
+            "Canada": { home: "#D80621", away: "#FFFFFF" },
+            "Cayman Islands": { home: "#00205B", away: "#CE1126" },
+            "Costa Rica": { home: "#CE1126", away: "#FFFFFF" },
+            "Cuba": { home: "#CF142B", away: "#FFFFFF" },
+            "Curaçao": { home: "#002B7F", away: "#F9E814" },
+            "Dominica": { home: "#006B3F", away: "#FCD116" },
+            "Dominican Republic": { home: "#FFFFFF", away: "#002D62" },
+            "El Salvador": { home: "#0F47AF", away: "#FFFFFF" },
+            "Grenada": { home: "#CE1126", away: "#FCD116" },
+            "Guatemala": { home: "#FFFFFF", away: "#4997D0" },
+            "Guyana": { home: "#009E49", away: "#FCD116" },
+            "Haiti": { home: "#00209F", away: "#D21034" },
+            "Honduras": { home: "#FFFFFF", away: "#0073CF" },
+            "Jamaica": { home: "#009B3A", away: "#FED100" },
+            "Mexico": { home: "#006847", away: "#111111" },
+            "Montserrat": { home: "#007A3D", away: "#00205B" },
+            "Nicaragua": { home: "#FFFFFF", away: "#0067C6" },
+            "Panama": { home: "#DA121A", away: "#FFFFFF" },
+            "Puerto Rico": { home: "#FFFFFF", away: "#0050A0" },
+            "Saint Kitts and Nevis": { home: "#009E49", away: "#CE1126" },
+            "Saint Lucia": { home: "#66CCFF", away: "#FFFFFF" },
+            "Saint Vincent and the Grenadines": { home: "#0072C6", away: "#FCD116" },
+            "Suriname": { home: "#FFFFFF", away: "#377E3F" },
+            "Trinidad and Tobago": { home: "#DA1A35", away: "#FFFFFF" },
+            "Turks and Caicos Islands": { home: "#00205B", away: "#FCD116" },
+            "US Virgin Islands": { home: "#FFFFFF", away: "#CE1126" },
+            "USA": { home: "#FFFFFF", away: "#0A3161" },
+            // OFC - Oceania
+            "American Samoa": { home: "#00205B", away: "#CE1126" },
+            "Cook Islands": { home: "#002147", away: "#0055A4" },
+            "Fiji": { home: "#FFFFFF", away: "#111111" },
+            "New Caledonia": { home: "#2B4C7E", away: "#222222" },
+            "New Zealand": { home: "#FFFFFF", away: "#111111" },
+            "Papua New Guinea": { home: "#CE1126", away: "#111111" },
+            "Samoa": { home: "#002B7F", away: "#FFFFFF" },
+            "Solomon Islands": { home: "#0051BA", away: "#215B33" },
+            "Tahiti": { home: "#FFFFFF", away: "#CE1126" },
+            "Tonga": { home: "#C10000", away: "#FFFFFF" },
+            "Vanuatu": { home: "#D21034", away: "#009543" }
+        };
+
+        const ALL_TEAMS = [];
+        Object.keys(RAW_CONFEDERATION_TEAMS).forEach(conf => {
+            RAW_CONFEDERATION_TEAMS[conf].forEach(([en, flag]) => {
+                const kit = COUNTRY_KITS[en] || { home: "#e94560", away: "#ffffff" };
+                ALL_TEAMS.push({
+                    en,
+                    bn: BN_NAMES[en] || en,
+                    conf,
+                    flag,
+                    home: kit.home,
+                    away: kit.away
+                });
+            });
+        });
+
+        // --- TOURNAMENT DEFINITIONS (Strict Confederation Isolation) ---
+        const TOURNAMENTS = [
+            { id: 'world_cup', icon: '🏆', conf: 'ALL', featured: true, groupCount: 12, groupSize: 4, knockoutStart: 32 },
+            { id: 'afc', icon: '🌏', conf: 'AFC', featured: false, groupCount: 6, groupSize: 4, knockoutStart: 16 },
+            { id: 'uefa', icon: '🌍', conf: 'UEFA', featured: false, groupCount: 6, groupSize: 4, knockoutStart: 16 },
+            { id: 'conmebol', icon: '🌎', conf: 'CONMEBOL', featured: false, groupCount: 2, groupSize: 5, knockoutStart: 4 },
+            { id: 'caf', icon: '🦁', conf: 'CAF', featured: false, groupCount: 6, groupSize: 4, knockoutStart: 16 },
+            { id: 'concacaf', icon: '🦅', conf: 'CONCACAF', featured: false, groupCount: 4, groupSize: 4, knockoutStart: 8 },
+            { id: 'ofc', icon: '🌊', conf: 'OFC', featured: false, groupCount: 2, groupSize: 4, knockoutStart: 4 }
+        ];
+
+        // --- TEAMS THAT HAVE PLAYED IN THE FIFA WORLD CUP (1930–2026) ---
+        const WORLD_CUP_PLAYED_TEAMS = new Set([
+            "Argentina", "Bolivia", "Brazil", "Chile", "Colombia", "Ecuador", "Paraguay", "Peru", "Uruguay",
+            "Austria", "Belgium", "Bosnia and Herzegovina", "Bulgaria", "Croatia", "Czechia", "Denmark",
+            "England", "France", "Germany", "Greece", "Hungary", "Iceland", "Israel", "Italy", "Netherlands",
+            "Northern Ireland", "Norway", "Poland", "Portugal", "Republic of Ireland", "Romania", "Russia",
+            "Scotland", "Serbia", "Slovakia", "Slovenia", "Spain", "Sweden", "Switzerland", "Türkiye", "Ukraine", "Wales",
+            "Australia", "China PR", "Indonesia", "Iran", "Iraq", "Japan", "Jordan", "Korea Republic",
+            "Kuwait", "North Korea (DPR Korea)", "Qatar", "Saudi Arabia", "United Arab Emirates", "Uzbekistan",
+            "Algeria", "Angola", "Cabo Verde", "Cameroon", "Congo DR", "Côte d'Ivoire", "Egypt", "Ghana",
+            "Morocco", "Nigeria", "Senegal", "South Africa", "Togo", "Tunisia",
+            "Canada", "Costa Rica", "Cuba", "Curaçao", "El Salvador", "Haiti", "Honduras", "Jamaica",
+            "Mexico", "Panama", "Trinidad and Tobago", "USA",
+            "New Zealand"
+        ]);
+
+        // --- HARD / STRONG TEAMS FOR KNOCKOUT ROUNDS ---
+        const HARD_TEAMS = new Set([
+            "Argentina", "Brazil", "France", "Spain", "England", "Germany", "Portugal", "Netherlands",
+            "Italy", "Belgium", "Croatia", "Uruguay", "Colombia", "Morocco", "Switzerland", "Denmark",
+            "Austria", "Senegal", "Japan", "Korea Republic", "USA", "Mexico", "Ecuador", "Nigeria",
+            "Egypt", "Algeria", "Côte d'Ivoire", "Cameroon", "Ghana", "Norway", "Sweden", "Poland",
+            "Türkiye", "Serbia", "Ukraine", "Scotland", "Czechia", "Chile", "Paraguay", "Australia",
+            "Iran", "Canada", "Saudi Arabia", "Tunisia", "South Africa", "Costa Rica", "Peru", "Hungary",
+            "Romania", "Slovakia", "Wales", "Greece", "Qatar", "Iraq", "Uzbekistan", "Jordan", "New Zealand"
+        ]);
+
+        const ELITE_TEAMS = new Set([
+            "Argentina", "Brazil", "France", "Spain", "England", "Germany", "Portugal", "Netherlands",
+            "Italy", "Belgium", "Croatia", "Uruguay", "Colombia", "Morocco", "Switzerland", "Senegal",
+            "Japan", "Korea Republic", "USA", "Mexico", "Ecuador", "Denmark", "Austria", "Norway"
+        ]);
+
+        let lastResultState = null;
+
+        // --- APP & TOURNAMENT STATE ---
+        let currentLang = 'bn';
+        try {
+            const savedLang = localStorage.getItem('football_3d_lang');
+            if (savedLang && I18N[savedLang]) currentLang = savedLang;
+        } catch (e) {}
+
+        let selectedTournament = null;
+        let eligibleTeams = [];
+        let playerTeam = null;
+        let aiTeam = null;
+        let playerActiveKit = '#006A4E';
+        let aiActiveKit = '#FFFFFF';
+
+        let tournamentPhase = 'GROUP'; // 'GROUP' | 'GROUP_COMPLETE' | 'KNOCKOUT'
+        let pendingKnockoutQualifiers = null;
+        let playerQualifiedForKO = false;
+        let groups = []; // [{ name, teams: [...], rows: { [en]: { team, p, w, l, gf, ga, pts } }, schedule: [[ [t1,t2], ... ], ...] }]
+        let userGroupIndex = 0;
+        let currentMatchday = 0;
+        let tournamentBracket = []; // Knockout teams
+        let knockoutRounds = []; // Full visual bracket rounds
+        let currentKnockoutRoundIdx = 0;
+
+        // Penalty Match State
+        let matchState = {
+            playerScore: 0, aiScore: 0,
+            playerShots: 0, aiShots: 0,
+            playerHistory: [], aiHistory: [],
+            isPlayerTurn: true,
+            suddenDeath: false,
+            roundActive: false
+        };
+
+        // --- HELPERS ---
+        const bnDigits = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
+        function formatNum(num) {
+            if (currentLang === 'bn') {
+                return num.toString().split('').map(d => bnDigits[d] || d).join('');
+            }
+            return num.toString();
+        }
+
+        function t(key) {
+            return (I18N[currentLang] && I18N[currentLang][key]) || I18N.en[key] || key;
+        }
+
+        function getTeamDisplayName(team) {
+            if (!team) return '';
+            return currentLang === 'bn' ? (team.bn || team.en) : team.en;
+        }
+
+        function shuffleArray(arr) {
+            const copy = [...arr];
+            for (let i = copy.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [copy[i], copy[j]] = [copy[j], copy[i]];
+            }
+            return copy;
+        }
+
+        // --- SETTINGS & LANGUAGE ---
+        function openSettings() {
+            const list = document.getElementById('lang-list');
+            list.innerHTML = '';
+            LANGUAGES.forEach(lang => {
+                const btn = document.createElement('button');
+                btn.className = 'lang-option' + (lang.code === currentLang ? ' selected' : '');
+                btn.innerHTML = `<span>${lang.flag} &nbsp; ${lang.label}</span><span>${lang.code === currentLang ? '✓' : ''}</span>`;
+                btn.onclick = () => setLanguage(lang.code);
+                list.appendChild(btn);
+            });
+            document.getElementById('settings-modal').classList.add('open');
+        }
+
+        function closeSettings() {
+            document.getElementById('settings-modal').classList.remove('open');
+        }
+
+        function setLanguage(langCode) {
+            currentLang = langCode;
+            try { localStorage.setItem('football_3d_lang', langCode); } catch (e) {}
+            document.documentElement.lang = langCode;
+            applyTranslations();
+            closeSettings();
+        }
+
+        function applyTranslations() {
+            document.title = t('appTitle');
+            const loadingEl = document.getElementById('loading');
+            if (loadingEl) loadingEl.innerText = t('loading');
+
+            document.querySelectorAll('[data-i18n]').forEach(el => {
+                const key = el.getAttribute('data-i18n');
+                el.innerText = t(key);
+            });
+            const searchEl = document.getElementById('team-search');
+            if (searchEl) searchEl.placeholder = t('searchPlaceholder');
+
+            renderTournamentCards();
+
+            if (selectedTournament) {
+                const tInfo = I18N[currentLang].tournaments[selectedTournament.id];
+                document.getElementById('select-tournament-title').innerText = `${selectedTournament.icon} ${tInfo.name}`;
+                document.getElementById('bracket-tournament-title').innerText = `${selectedTournament.icon} ${tInfo.name}`;
+                filterTeams();
+            }
+
+            if (document.getElementById('screen-bracket').classList.contains('active') && playerTeam) {
+                renderBracketScreen();
+            }
+
+            if (playerTeam && aiTeam) {
+                const h1 = document.getElementById('hud-name1');
+                const h2 = document.getElementById('hud-name2');
+                if (h1) h1.innerText = getTeamDisplayName(playerTeam);
+                if (h2) h2.innerText = getTeamDisplayName(aiTeam);
+                updateHUDScore();
+                const turnInd = document.getElementById('turn-indicator');
+                if (turnInd) {
+                    turnInd.innerText = matchState.isPlayerTurn ? t('shootTurn') : t('saveTurn');
+                }
+            }
+
+            if (document.getElementById('screen-result').classList.contains('active') && lastResultState) {
+                showResultScreen(lastResultState.isChampion, lastResultState.reasonKey ? t(lastResultState.reasonKey) : '', lastResultState.reasonKey);
+            }
+        }
+
+        // --- NAVIGATION ---
+        function showScreen(id) {
+            document.querySelectorAll('.overlay').forEach(el => el.classList.remove('active'));
+            if (id) document.getElementById(id).classList.add('active');
+            document.getElementById('hud').style.display = (id === null) ? 'block' : 'none';
+        }
+
+        function goHome() {
+            matchState.roundActive = false;
+            showScreen('screen-home');
+        }
+
+        // --- HOME: TOURNAMENT CATEGORIES ---
+        function renderTournamentCards() {
+            const grid = document.getElementById('tournament-grid');
+            grid.innerHTML = '';
+            TOURNAMENTS.forEach(tour => {
+                const tInfo = I18N[currentLang].tournaments[tour.id];
+                const count = tour.conf === 'ALL'
+                    ? ALL_TEAMS.length
+                    : ALL_TEAMS.filter(tm => tm.conf === tour.conf).length;
+
+                const card = document.createElement('div');
+                card.className = 'tournament-card' + (tour.featured ? ' featured' : '');
+                card.innerHTML = `
+                    <span class="t-badge">${tInfo.badge}</span>
+                    <div class="t-icon">${tour.icon}</div>
+                    <div class="t-name">${tInfo.name}</div>
+                    <div class="t-desc">${tInfo.desc}</div>
+                    <div class="t-meta">
+                        <span>${t('eligibleTeams')} ${formatNum(count)}</span>
+                        <span>${formatNum(tour.groupCount)}×${formatNum(tour.groupSize)} → ${t('final')}</span>
+                    </div>
+                `;
+                card.onclick = () => selectTournament(tour);
+                grid.appendChild(card);
+            });
+        }
+
+        function selectTournament(tour) {
+            selectedTournament = tour;
+            // Strict confederation filtering: World Cup allows ALL, continental allows ONLY that confederation
+            eligibleTeams = tour.conf === 'ALL'
+                ? [...ALL_TEAMS]
+                : ALL_TEAMS.filter(tm => tm.conf === tour.conf);
+
+            const tInfo = I18N[currentLang].tournaments[tour.id];
+            document.getElementById('select-tournament-title').innerText = `${tour.icon} ${tInfo.name}`;
+            document.getElementById('bracket-tournament-title').innerText = `${tour.icon} ${tInfo.name}`;
+            document.getElementById('team-search').value = '';
+            filterTeams();
+            showScreen('screen-select');
+        }
+
+        function filterTeams() {
+            const query = (document.getElementById('team-search').value || '').trim().toLowerCase();
+            const filtered = eligibleTeams.filter(tm =>
+                tm.en.toLowerCase().includes(query) ||
+                tm.bn.toLowerCase().includes(query)
+            );
+            document.getElementById('eligible-count').innerText = `${t('eligibleTeams')} ${formatNum(filtered.length)}`;
+            populateTeamGrid(filtered);
+        }
+
+        function populateTeamGrid(teams) {
+            const grid = document.getElementById('team-grid');
+            grid.innerHTML = '';
+            teams.forEach(team => {
+                const div = document.createElement('div');
+                div.className = 'team-card';
+                div.innerHTML = `
+                    <img src="${team.flag}" alt="${team.en}" loading="lazy">
+                    <div class="team-name">${getTeamDisplayName(team)}</div>
+                    <div class="team-conf">${team.conf}</div>
+                `;
+                div.onclick = () => startTournamentWithTeam(team);
+                grid.appendChild(div);
+            });
+        }
+
+        // --- GROUP STAGE + KNOCKOUT ENGINE ---
+        function generateRoundRobinSchedule(teamList) {
+            // Standard circle method for N teams (handles even or odd)
+            const list = [...teamList];
+            if (list.length % 2 !== 0) list.push(null);
+            const n = list.length;
+            const rounds = [];
+            for (let r = 0; r < n - 1; r++) {
+                const pairs = [];
+                for (let i = 0; i < n / 2; i++) {
+                    const t1 = list[i];
+                    const t2 = list[n - 1 - i];
+                    if (t1 && t2) pairs.push([t1, t2]);
+                }
+                rounds.push(pairs);
+                // Rotate all except first
+                list.splice(1, 0, list.pop());
+            }
+            return rounds;
+        }
+
+        function startTournamentWithTeam(team) {
+            playerTeam = team;
+            const tour = selectedTournament;
+
+            const totalSlots = tour.groupCount * tour.groupSize;
+            let opponentPool = eligibleTeams.filter(tm => tm.en !== team.en);
+
+            // World Cup rule: player can choose ANY country, but all other 47 participants
+            // must be countries that have played in the FIFA World Cup.
+            if (tour.id === 'world_cup') {
+                opponentPool = opponentPool.filter(tm => WORLD_CUP_PLAYED_TEAMS.has(tm.en));
+            }
+
+            // Ensure strong/elite teams are included so knockout stages always have hard teams
+            const elitePool = shuffleArray(opponentPool.filter(tm => ELITE_TEAMS.has(tm.en)));
+            const hardPool = shuffleArray(opponentPool.filter(tm => !ELITE_TEAMS.has(tm.en) && HARD_TEAMS.has(tm.en)));
+            const otherPool = shuffleArray(opponentPool.filter(tm => !HARD_TEAMS.has(tm.en)));
+            const orderedOpponents = [...elitePool, ...hardPool, ...otherPool];
+
+            const participants = shuffleArray([playerTeam, ...orderedOpponents.slice(0, totalSlots - 1)]);
+
+            groups = [];
+            const groupLetters = 'ABCDEFGHIJKL';
+            for (let g = 0; g < tour.groupCount; g++) {
+                const gTeams = participants.slice(g * tour.groupSize, (g + 1) * tour.groupSize);
+                const rows = {};
+                gTeams.forEach(tm => {
+                    rows[tm.en] = { team: tm, p: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0, pts: 0 };
+                });
+                groups.push({
+                    name: groupLetters[g],
+                    teams: gTeams,
+                    rows,
+                    schedule: generateRoundRobinSchedule(gTeams)
+                });
+            }
+
+            userGroupIndex = groups.findIndex(grp => grp.teams.some(tm => tm.en === playerTeam.en));
+            currentMatchday = 0;
+            tournamentPhase = 'GROUP';
+
+            renderBracketScreen();
+            showScreen('screen-bracket');
+        }
+
+        function getSortedStandings(grp) {
+            return Object.values(grp.rows).sort((a, b) => {
+                if (b.pts !== a.pts) return b.pts - a.pts;
+                const gdDiff = (b.gf - b.ga) - (a.gf - a.ga);
+                if (gdDiff !== 0) return gdDiff;
+                return b.gf - a.gf;
+            });
+        }
+
+        function getCurrentGroupOpponent() {
+            const grp = groups[userGroupIndex];
+            const mdMatches = grp.schedule[currentMatchday] || [];
+            for (const [t1, t2] of mdMatches) {
+                if (t1.en === playerTeam.en) return t2;
+                if (t2.en === playerTeam.en) return t1;
+            }
+            return null;
+        }
+
+        function getKnockoutRoundLabel(teamCount) {
+            if (teamCount === 32) return t('round32');
+            if (teamCount === 16) return t('round16');
+            if (teamCount === 8) return t('quarterFinals');
+            if (teamCount === 4) return t('semiFinals');
+            if (teamCount === 2) return t('final');
+            return t('knockoutStage');
+        }
+
+        function buildStandingsTableHTML(grp) {
+            const sorted = getSortedStandings(grp);
+            let rowsHtml = sorted.map((r, idx) => {
+                const isUser = r.team.en === playerTeam.en;
+                const cls = (isUser ? 'user-row ' : '') + (idx < 2 ? 'qualify-row' : '');
+                return `
+                    <tr class="${cls}">
+                        <td>${formatNum(idx + 1)}</td>
+                        <td class="team-col"><img class="mini-flag" src="${r.team.flag}" alt="">${getTeamDisplayName(r.team)}</td>
+                        <td>${formatNum(r.p)}</td>
+                        <td>${formatNum(r.w)}</td>
+                        <td>${formatNum(r.d)}</td>
+                        <td>${formatNum(r.l)}</td>
+                        <td>${formatNum(r.gf)}</td>
+                        <td>${formatNum(r.ga)}</td>
+                        <td><strong>${formatNum(r.pts)}</strong></td>
+                    </tr>
+                `;
+            }).join('');
+
+            return `
+                <div class="standings-card">
+                    <h3>${t('group')} ${grp.name} — ${t('standingsTitle')}</h3>
+                    <table class="standings-table">
+                        <thead>
+                            <tr>
+                                <th>#</th>
+                                <th class="team-col">${t('colTeam')}</th>
+                                <th>${t('colP')}</th>
+                                <th>${t('colW')}</th>
+                                <th>${t('colD')}</th>
+                                <th>${t('colL')}</th>
+                                <th>${t('colGF')}</th>
+                                <th>${t('colGA')}</th>
+                                <th>${t('colPts')}</th>
+                            </tr>
+                        </thead>
+                        <tbody>${rowsHtml}</tbody>
+                    </table>
+                </div>
+            `;
+        }
+
+        function handleBracketPrimaryButton() {
+            if (tournamentPhase === 'GROUP_COMPLETE') {
+                if (playerQualifiedForKO) {
+                    finalizeTransitionToKnockout();
+                } else {
+                    showResultScreen(false, t('eliminatedGroup'), 'eliminatedGroup');
+                }
+            } else {
+                startMatch();
+            }
+        }
+
+        function renderBracketScreen() {
+            const stagePill = document.getElementById('stage-pill');
+            const roundTitle = document.getElementById('round-title');
+            const standingsWrap = document.getElementById('group-standings-wrap');
+            const matchBox = document.querySelector('.match-box');
+            const primaryBtn = document.getElementById('btn-start-match');
+
+            if (tournamentPhase === 'GROUP') {
+                const grp = groups[userGroupIndex];
+                aiTeam = getCurrentGroupOpponent();
+                stagePill.innerText = `${t('groupStage')} • ${t('group')} ${grp.name}`;
+                roundTitle.innerText = `${t('matchday')} ${formatNum(currentMatchday + 1)} / ${formatNum(grp.schedule.length)}`;
+                if (matchBox) matchBox.style.display = 'flex';
+                if (primaryBtn) primaryBtn.innerText = t('startMatch');
+                standingsWrap.innerHTML = buildStandingsTableHTML(grp);
+            } else if (tournamentPhase === 'GROUP_COMPLETE') {
+                const grp = groups[userGroupIndex];
+                stagePill.innerText = `${t('groupStage')} • ${t('group')} ${grp.name}`;
+                roundTitle.innerText = t('groupStageComplete');
+                if (matchBox) matchBox.style.display = 'none';
+                if (primaryBtn) {
+                    primaryBtn.innerText = playerQualifiedForKO ? t('goToKnockout') : t('viewResult');
+                }
+                const bannerColor = playerQualifiedForKO ? '#22c55e' : '#e94560';
+                const bannerText = playerQualifiedForKO ? t('qualifiedMsg') : t('eliminatedGroup');
+                standingsWrap.innerHTML = `
+                    <div style="margin:12px auto; padding:12px 16px; border-radius:12px; background:rgba(255,255,255,0.08); border:1px solid ${bannerColor}; color:${bannerColor}; font-weight:700;">
+                        ${bannerText}
+                    </div>
+                    ${buildStandingsTableHTML(grp)}
+                `;
+                return;
+            } else {
+                stagePill.innerText = t('knockoutStage');
+                roundTitle.innerText = getKnockoutRoundLabel(tournamentBracket.length);
+                if (matchBox) matchBox.style.display = 'flex';
+                if (primaryBtn) primaryBtn.innerText = t('startMatch');
+
+                const pIdx = tournamentBracket.findIndex(tm => tm.en === playerTeam.en);
+                const aiIdx = pIdx % 2 === 0 ? pIdx + 1 : pIdx - 1;
+                aiTeam = tournamentBracket[aiIdx];
+
+                standingsWrap.innerHTML = renderKnockoutBracketHTML();
+            }
+
+            document.querySelector('#bracket-team1 img').src = playerTeam.flag;
+            document.getElementById('bracket-name1').innerText = getTeamDisplayName(playerTeam);
+            document.querySelector('#bracket-team2 img').src = aiTeam.flag;
+            document.getElementById('bracket-name2').innerText = getTeamDisplayName(aiTeam);
+        }
+
+        function renderBracketMatchCard(m) {
+            const isUserMatch = (m.t1 && m.t1.en === playerTeam.en) || (m.t2 && m.t2.en === playerTeam.en);
+            const slotHtml = (tm, score, isWin) => {
+                if (!tm) {
+                    return `<div class="bracket-slot"><span class="bracket-slot-left" style="color:#64748b;">${t('tbd')}</span><span class="bracket-slot-score">-</span></div>`;
+                }
+                const isUser = tm.en === playerTeam.en;
+                const cls = 'bracket-slot' + (isUser ? ' user-team' : (isWin ? ' winner' : ''));
+                const scText = score !== null && score !== undefined ? formatNum(score) : '-';
+                return `<div class="${cls}"><span class="bracket-slot-left"><img class="mini-flag" src="${tm.flag}" alt="">${getTeamDisplayName(tm)}</span><span class="bracket-slot-score">${scText}</span></div>`;
+            };
+            const w1 = m.winner && m.t1 && m.winner.en === m.t1.en;
+            const w2 = m.winner && m.t2 && m.winner.en === m.t2.en;
+            return `<div class="bracket-match${isUserMatch ? ' user-match' : ''}">${slotHtml(m.t1, m.s1, w1)}${slotHtml(m.t2, m.s2, w2)}</div>`;
+        }
+
+        function renderKnockoutBracketHTML() {
+            if (!knockoutRounds || knockoutRounds.length === 0) return '';
+
+            const finalRoundIdx = knockoutRounds.length - 1;
+            const finalMatch = knockoutRounds[finalRoundIdx][0];
+            const champTeam = finalMatch ? finalMatch.winner : null;
+
+            // Split every pre-final round symmetrically: left half goes left->center, right half goes center<-right
+            let leftColsHtml = '';
+            let rightColsHtml = '';
+
+            for (let rIdx = 0; rIdx < finalRoundIdx; rIdx++) {
+                const roundMatches = knockoutRounds[rIdx];
+                const teamCount = roundMatches.length * 2;
+                const rLabel = getKnockoutRoundLabel(teamCount);
+                const mid = Math.ceil(roundMatches.length / 2);
+                const leftMatches = roundMatches.slice(0, mid);
+                const rightMatches = roundMatches.slice(mid);
+
+                leftColsHtml += `<div class="bracket-round-col"><div class="bracket-round-header">${rLabel}</div>${leftMatches.map(renderBracketMatchCard).join('')}</div>`;
+                rightColsHtml = `<div class="bracket-round-col"><div class="bracket-round-header">${rLabel}</div>${rightMatches.map(renderBracketMatchCard).join('')}</div>` + rightColsHtml;
+            }
+
+            const centerCol = `
+                <div class="bracket-center-col">
+                    <div class="bracket-round-header" style="color:#FFD700;">🏆 ${t('final')}</div>
+                    ${renderBracketMatchCard(finalMatch)}
+                    <div class="bracket-round-header" style="color:#FFD700; margin-top:8px;">👑 ${t('champion')}</div>
+                    <div class="bracket-match${champTeam && champTeam.en === playerTeam.en ? ' user-match' : ''}">
+                        <div class="bracket-slot${champTeam ? (champTeam.en === playerTeam.en ? ' user-team' : ' winner') : ''}" style="justify-content:center; padding:14px 10px;">
+                            ${champTeam ? `<span class="bracket-slot-left"><img class="mini-flag" src="${champTeam.flag}" alt="">${getTeamDisplayName(champTeam)}</span>` : `<span style="color:#64748b;">🏆 ${t('tbd')}</span>`}
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            return `
+                <div class="bracket-card">
+                    <h3>🏆 ${t('tournamentBracket')}</h3>
+                    <div class="bracket-tree">${leftColsHtml}${centerCol}${rightColsHtml}</div>
+                </div>
+            `;
+        }
+
+        function hexToRgb(hex) {
+            let h = hex.replace('#', '');
+            if (h.length === 3) h = h.split('').map(c => c + c).join('');
+            const num = parseInt(h, 16);
+            return [(num >> 16) & 255, (num >> 8) & 255, num & 255];
+        }
+
+        function colorDistance(hex1, hex2) {
+            const [r1, g1, b1] = hexToRgb(hex1);
+            const [r2, g2, b2] = hexToRgb(hex2);
+            return Math.sqrt((r1 - r2) ** 2 + (g1 - g2) ** 2 + (b1 - b2) ** 2);
+        }
+
+        function isLightHex(hex) {
+            const [r, g, b] = hexToRgb(hex);
+            return (0.299 * r + 0.587 * g + 0.114 * b) > 175;
+        }
+
+        function resolveMatchKits() {
+            playerActiveKit = playerTeam.home;
+            aiActiveKit = aiTeam.home;
+            // Clash rule: if opposing teams share the same or conflicting jersey color, switch opponent to Away kit
+            if (colorDistance(playerActiveKit, aiActiveKit) < 95) {
+                aiActiveKit = aiTeam.away;
+                if (colorDistance(playerActiveKit, aiActiveKit) < 95) {
+                    playerActiveKit = playerTeam.away;
+                }
+            }
+        }
+
+        const SQUAD_NUMBERS = [10, 9, 7, 11, 8, 19, 20, 6, 4, 14, 17, 22, 5, 18, 21, 15];
+        let playerTakerOrder = [];
+        let aiTakerOrder = [];
+        let currentJerseyNumber = 10;
+
+        function createJerseyTexture(hexColor, showNumber, numText) {
+            const canvas = document.createElement('canvas');
+            canvas.width = 256; canvas.height = 256;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = hexColor;
+            ctx.fillRect(0, 0, 256, 256);
+
+            // Subtle collar / shoulder trim
+            const light = isLightHex(hexColor);
+            ctx.fillStyle = light ? 'rgba(15, 23, 42, 0.14)' : 'rgba(255, 255, 255, 0.14)';
+            ctx.fillRect(0, 0, 256, 22);
+
+            if (showNumber) {
+                const label = String(numText !== undefined ? numText : 10);
+                ctx.font = '900 132px Arial, sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.lineWidth = 8;
+                ctx.strokeStyle = light ? '#0f172a' : '#0b1120';
+                ctx.strokeText(label, 128, 138);
+                ctx.fillStyle = light ? '#111827' : '#ffffff';
+                ctx.fillText(label, 128, 138);
+            }
+            return new THREE.CanvasTexture(canvas);
+        }
+
+        function applyKickerKit(hexColor, jerseyNumber) {
+            if (!kicker) return;
+            const num = jerseyNumber !== undefined ? jerseyNumber : currentJerseyNumber;
+            currentJerseyNumber = num;
+            if (kickerJerseyMat) kickerJerseyMat.color.set(hexColor);
+            if (kickerSockMat) kickerSockMat.color.set(hexColor);
+            if (kickerJerseyMesh) {
+                const backTex = createJerseyTexture(hexColor, true, num);
+                const plainTex = createJerseyTexture(hexColor, false, num);
+                const plainMat = new THREE.MeshStandardMaterial({ map: plainTex, roughness: 0.5 });
+                const backMat = new THREE.MeshStandardMaterial({ map: backTex, roughness: 0.5 });
+                // BoxGeometry faces: 0:+x, 1:-x, 2:+y, 3:-y, 4:+z (facing camera), 5:-z (front)
+                kickerJerseyMesh.material = [plainMat, plainMat, plainMat, plainMat, backMat, plainMat];
+            }
+        }
+
+        function startMatch() {
+            resolveMatchKits();
+            playerTakerOrder = shuffleArray(SQUAD_NUMBERS);
+            aiTakerOrder = shuffleArray(SQUAD_NUMBERS);
+            showScreen(null);
+
+            matchState = {
+                playerScore: 0, aiScore: 0, playerShots: 0, aiShots: 0,
+                playerHistory: [], aiHistory: [], isPlayerTurn: true, suddenDeath: false, roundActive: true
+            };
+
+            document.getElementById('hud-img1').src = playerTeam.flag;
+            document.getElementById('hud-name1').innerText = getTeamDisplayName(playerTeam);
+            document.getElementById('hud-img2').src = aiTeam.flag;
+            document.getElementById('hud-name2').innerText = getTeamDisplayName(aiTeam);
+            updateHUDScore();
+
+            prepareTurn();
+        }
+
+        function updateHUDScore() {
+            document.getElementById('score1').innerText = formatNum(matchState.playerScore);
+            document.getElementById('score2').innerText = formatNum(matchState.aiScore);
+
+            const dots1 = document.getElementById('dots1');
+            const dots2 = document.getElementById('dots2');
+            dots1.innerHTML = ''; dots2.innerHTML = '';
+
+            const maxShots = Math.max(5, matchState.playerHistory.length, matchState.aiHistory.length);
+            for (let i = 0; i < maxShots; i++) {
+                const d1 = document.createElement('div'); d1.className = 'dot';
+                if (matchState.playerHistory[i] === 1) d1.classList.add('goal');
+                else if (matchState.playerHistory[i] === 0) d1.classList.add('miss');
+                dots1.appendChild(d1);
+
+                const d2 = document.createElement('div'); d2.className = 'dot';
+                if (matchState.aiHistory[i] === 1) d2.classList.add('goal');
+                else if (matchState.aiHistory[i] === 0) d2.classList.add('miss');
+                dots2.appendChild(d2);
+            }
+        }
+
+        function prepareTurn() {
+            // Mix right-footed and left-footed kickers across shots
+            currentKickerFoot = Math.random() < 0.38 ? 'left' : 'right';
+            if (currentKickerFoot === 'left') {
+                kickerStartPos.set(1.3, 0, 15.8);
+                kickerPlantPos.set(0.48, 0, 12.42);
+            } else {
+                kickerStartPos.set(-1.3, 0, 15.8);
+                kickerPlantPos.set(-0.48, 0, 12.42);
+            }
+            reset3DPositions();
+            isAnimating = false;
+            gkDiving = false;
+
+            const turnInd = document.getElementById('turn-indicator');
+            turnInd.style.display = 'block';
+            if (matchState.isPlayerTurn) {
+                const pNum = playerTakerOrder[matchState.playerShots % playerTakerOrder.length] || 10;
+                applyKickerKit(playerActiveKit, pNum);
+                turnInd.innerText = t('shootTurn');
+                turnInd.style.background = "rgba(46, 204, 113, 0.9)";
+            } else {
+                const aNum = aiTakerOrder[matchState.aiShots % aiTakerOrder.length] || 9;
+                applyKickerKit(aiActiveKit, aNum);
+                turnInd.innerText = t('saveTurn');
+                turnInd.style.background = "rgba(233, 69, 96, 0.9)";
+            }
+        }
+
+        // --- 3D GAMEPLAY LOGIC (ORIGINAL INTACT) ---
+        let scene, camera, renderer, ball, goalkeeper, kicker, goalGroup, raycaster, mouse, invisibleTargetPlane;
+        let kickerLeftLeg, kickerRightLeg, kickerLeftShin, kickerRightShin, kickerLeftArm, kickerRightArm, kickerTorso, kickerJerseyMat, kickerJerseyMesh, kickerSockMat;
+        let gkLeftArm, gkRightArm;
+        let ballStartPos = new THREE.Vector3(0, 0.4, 12);
+        let kickerStartPos = new THREE.Vector3(-1.3, 0, 15.8);
+        let kickerPlantPos = new THREE.Vector3(-0.48, 0, 12.42);
+        let currentKickerFoot = 'right';
+        let ballTargetPos = new THREE.Vector3();
+        let gkTargetX = 0;
+        let gkTargetY = 0;
+        let gkAttemptTopCorner = false;
+        let allowTopCornerSave = false;
+        let hitWoodwork = false;
+        let animProgress = 0;
+        let isAnimating = false;
+        let gkDiving = false;
+        let currentShotResult = "";
+        let shotInsideGoal = false;
+        let gkHitParts = [];
+
+        function handlePointerDown(event) {
+            if (!matchState.roundActive || isAnimating) return;
+
+            let clientX = event.clientX; let clientY = event.clientY;
+            if (event.touches && event.touches.length > 0) {
+                clientX = event.touches[0].clientX; clientY = event.touches[0].clientY;
+            }
+
+            mouse.x = (clientX / window.innerWidth) * 2 - 1;
+            mouse.y = -(clientY / window.innerHeight) * 2 + 1;
+            raycaster.setFromCamera(mouse, camera);
+
+            if (matchState.isPlayerTurn) {
+                const intersects = raycaster.intersectObject(invisibleTargetPlane);
+                if (intersects.length > 0) {
+                    executePlayerShot(intersects[0].point);
+                }
+            } else {
+                const intersects = raycaster.intersectObject(invisibleTargetPlane);
+                let clickX = intersects.length > 0 ? intersects[0].point.x : (mouse.x * 10);
+                executePlayerDefend(clickX);
+            }
+        }
+
+        function getKnockoutDifficulty() {
+            if (tournamentPhase !== 'KNOCKOUT') return 0;
+            const n = tournamentBracket.length;
+            if (n >= 32) return 0.10;
+            if (n >= 16) return 0.15;
+            if (n >= 8)  return 0.20;
+            if (n >= 4)  return 0.25;
+            return 0.30; // Final
+        }
+
+        function configureShotOutcome(targetX, targetY, isPlayerShooting) {
+            const isTopCorner = Math.abs(targetX) >= 3.0 && Math.abs(targetX) <= 5.15 && targetY >= 3.2 && targetY <= 5.15;
+            const isWoodwork = (Math.abs(targetX) >= 4.62 && Math.abs(targetX) <= 5.15 && targetY <= 5.15) ||
+                               (targetY >= 4.66 && targetY <= 5.15 && Math.abs(targetX) <= 5.15);
+
+            const diff = getKnockoutDifficulty();
+            const isHardOpp = aiTeam && HARD_TEAMS.has(aiTeam.en) ? 0.05 : 0;
+
+            gkAttemptTopCorner = isTopCorner;
+            hitWoodwork = isWoodwork;
+            allowTopCornerSave = true;
+
+            if (isPlayerShooting) {
+                if (isTopCorner) {
+                    // Occasional top-corner saves (~8%–14% depending on stage, comfortably at least 2 in 50)
+                    const topSaveChance = Math.min(0.18, 0.08 + diff * 0.18 + isHardOpp * 0.5);
+                    if (!isWoodwork && Math.random() < topSaveChance) {
+                        allowTopCornerSave = true;
+                        gkTargetX = targetX > 0 ? Math.min(4.3, targetX - 0.15) : Math.max(-4.3, targetX + 0.15);
+                        gkTargetY = Math.min(2.65, Math.max(1.5, targetY - 1.3));
+                    } else {
+                        allowTopCornerSave = false;
+                        gkTargetX = targetX > 0 ? 3.2 : -3.2;
+                        gkTargetY = 1.4;
+                    }
+                } else {
+                    // Smarter zone guessing for realistic shootout goal rate (~60-70% in group, harder in KO)
+                    const correctGuessChance = Math.min(0.62, 0.36 + diff * 0.60 + isHardOpp);
+                    const shotZone = targetX < -1.4 ? -3.1 : (targetX > 1.4 ? 3.1 : 0);
+                    if (Math.random() < correctGuessChance) {
+                        gkTargetX = shotZone;
+                        // Position keeper vertically closer to ball height on a correct read
+                        if (targetY > 2.4) gkTargetY = Math.min(1.65, targetY - 1.35);
+                        else if (targetY > 1.4) gkTargetY = 0.75;
+                        else gkTargetY = 0.2;
+                        if (shotZone === 0) gkTargetX = targetX * 0.6;
+                    } else {
+                        const wrongZones = [-3.1, 0, 3.1].filter(z => z !== shotZone);
+                        gkTargetX = wrongZones[Math.floor(Math.random() * wrongZones.length)];
+                        gkTargetY = targetY > 2.2 ? 0.85 : 0.25;
+                    }
+                }
+            } else {
+                // Player defending as GK
+                const playerDivedRightSide = (targetX > 1.3 && gkTargetX > 0) ||
+                                             (targetX < -1.3 && gkTargetX < 0) ||
+                                             (Math.abs(targetX) <= 1.3 && gkTargetX === 0);
+                if (isTopCorner) {
+                    if (playerDivedRightSide && !isWoodwork && Math.random() < 0.15) {
+                        allowTopCornerSave = true;
+                        gkTargetX = targetX > 0 ? Math.min(4.3, targetX - 0.15) : Math.max(-4.3, targetX + 0.15);
+                        gkTargetY = Math.min(2.65, Math.max(1.5, targetY - 1.3));
+                    } else {
+                        allowTopCornerSave = false;
+                        gkTargetY = gkTargetX !== 0 ? 1.4 : 0.85;
+                    }
+                } else if (playerDivedRightSide) {
+                    // Reward player for diving the right direction so saves feel fair & balanced
+                    allowTopCornerSave = true;
+                    gkTargetX = targetX > 0 ? Math.min(3.8, targetX) : (targetX < 0 ? Math.max(-3.8, targetX) : 0);
+                    gkTargetY = Math.min(1.7, Math.max(0.2, targetY - 1.25));
+                } else {
+                    gkTargetY = targetY > 2.2 ? 0.85 : 0.25;
+                }
+            }
+
+            shotInsideGoal = !isWoodwork && (targetX > -4.62 && targetX < 4.62 && targetY > 0.15 && targetY < 4.66);
+            ballTargetPos.z = isWoodwork ? 0.0 : (shotInsideGoal ? -1.8 : -2.5);
+            currentShotResult = shotInsideGoal ? "goal" : "miss";
+        }
+
+        function executePlayerShot(targetPoint) {
+            isAnimating = true; gkDiving = true; animProgress = 0;
+            document.getElementById('turn-indicator').style.display = 'none';
+            applyKickerKit(playerActiveKit);
+
+            ballTargetPos.copy(targetPoint);
+            let arcHeight = Math.max(0, targetPoint.y - 0.5) + (Math.random() * 0.6);
+
+            configureShotOutcome(targetPoint.x, targetPoint.y, true);
+            animateAction(arcHeight);
+        }
+
+        function executePlayerDefend(clickX) {
+            isAnimating = true; gkDiving = true; animProgress = 0;
+            document.getElementById('turn-indicator').style.display = 'none';
+            applyKickerKit(aiActiveKit);
+
+            if (clickX < -1.5) gkTargetX = -3.2;
+            else if (clickX > 1.5) gkTargetX = 3.2;
+            else gkTargetX = 0;
+
+            const aiMissChance = Math.max(0.06, 0.14 - getKnockoutDifficulty() * 0.25);
+            let aiTargetX, aiTargetY;
+            if (Math.random() < aiMissChance) {
+                // Occasional wide/high miss or post hit for balanced shootout scores
+                aiTargetX = Math.random() > 0.5 ? (Math.random() > 0.5 ? 5.1 : -5.1) : (Math.random() * 8.4 - 4.2);
+                aiTargetY = Math.abs(aiTargetX) > 4.6 ? (Math.random() * 3.8 + 0.5) : 5.0;
+            } else {
+                aiTargetX = (Math.random() * 8.8) - 4.4;
+                aiTargetY = (Math.random() * 4.0) + 0.25;
+            }
+            ballTargetPos.set(aiTargetX, aiTargetY, 0);
+            let arcHeight = aiTargetY > 2 ? 0.8 : 0.4;
+
+            configureShotOutcome(aiTargetX, aiTargetY, false);
+            animateAction(arcHeight);
+        }
+
+        function checkBallHitsGoalkeeper() {
+            goalkeeper.updateMatrixWorld(true);
+            const ballCenter = ball.position;
+            const ballRadius = 0.56;
+            const box = new THREE.Box3();
+            const closest = new THREE.Vector3();
+
+            // Check every body part (hands/gloves, arms, chest/torso, waist, legs, boots, head, neck, hair)
+            for (let i = 0; i < gkHitParts.length; i++) {
+                box.setFromObject(gkHitParts[i]);
+                box.expandByScalar(0.14);
+                box.clampPoint(ballCenter, closest);
+                if (closest.distanceToSquared(ballCenter) <= ballRadius * ballRadius) {
+                    return true;
+                }
+            }
+
+            // Extra reach check for balls passing just over the head or slightly behind the keeper
+            const dx = Math.abs(ballCenter.x - goalkeeper.position.x);
+            const keeperTopY = goalkeeper.position.y + 2.85;
+            if (dx <= 1.25 && ballCenter.y >= goalkeeper.position.y - 0.1 && ballCenter.y <= keeperTopY + 0.65) {
+                if (ballCenter.z <= goalkeeper.position.z + 1.0 && ballCenter.z >= goalkeeper.position.z - 1.1) {
+                    return true;
+                }
+            }
+
+            // Guaranteed clean save when a top-corner save roll succeeded and ball reaches keeper depth
+            if (gkAttemptTopCorner && allowTopCornerSave && ballCenter.z <= 0.85 && ballCenter.z >= -0.9) {
+                const tdx = Math.abs(ballCenter.x - ballTargetPos.x);
+                if (tdx <= 1.2) return true;
+            }
+
+            return false;
+        }
+
+        function updateKickerPose(runRatio, kickRatio, followRatio) {
+            if (!kicker) return;
+            const isLeft = currentKickerFoot === 'left';
+            const plantLeg = isLeft ? kickerRightLeg : kickerLeftLeg;
+            const plantShin = isLeft ? kickerRightShin : kickerLeftShin;
+            const kickLeg = isLeft ? kickerLeftLeg : kickerRightLeg;
+            const kickShin = isLeft ? kickerLeftShin : kickerRightShin;
+            const balanceArm = isLeft ? kickerRightArm : kickerLeftArm;
+            const swingArm = isLeft ? kickerLeftArm : kickerRightArm;
+            const armDir = isLeft ? -1 : 1;
+
+            if (runRatio < 1) {
+                // Phase 1: Approach run-up toward the ball
+                kicker.position.lerpVectors(kickerStartPos, kickerPlantPos, runRatio);
+                const stride = Math.sin(runRatio * Math.PI * 4.5);
+                kickerLeftLeg.rotation.x = stride * 0.55;
+                kickerRightLeg.rotation.x = -stride * 0.55;
+                kickerLeftShin.rotation.x = Math.max(0, -stride * 0.55);
+                kickerRightShin.rotation.x = Math.max(0, stride * 0.55);
+                kickerLeftArm.rotation.x = -stride * 0.5;
+                kickerRightArm.rotation.x = stride * 0.5;
+                kickerTorso.rotation.x = 0.14;
+                kicker.position.y = Math.abs(Math.sin(runRatio * Math.PI * 4.5)) * 0.08;
+            } else if (kickRatio < 1) {
+                // Phase 2 & 3: Plant support foot, wind back kicking leg, and strike on impact
+                kicker.position.copy(kickerPlantPos);
+                kicker.position.y = 0;
+                if (kickRatio < 0.65) {
+                    const p = kickRatio / 0.65;
+                    plantLeg.rotation.x = THREE.MathUtils.lerp(plantLeg.rotation.x, -0.22, 0.35);
+                    plantShin.rotation.x = THREE.MathUtils.lerp(plantShin.rotation.x, 0.28, 0.35);
+                    kickLeg.rotation.x = THREE.MathUtils.lerp(0, 0.85, p);
+                    kickShin.rotation.x = THREE.MathUtils.lerp(0.1, 0.95, p);
+                    balanceArm.rotation.z = THREE.MathUtils.lerp(armDir * 0.15, armDir * 0.75, p);
+                    swingArm.rotation.x = THREE.MathUtils.lerp(0, -0.5, p);
+                    kickerTorso.rotation.x = THREE.MathUtils.lerp(0.14, -0.08, p);
+                } else {
+                    const p = (kickRatio - 0.65) / 0.35;
+                    plantLeg.rotation.x = -0.22;
+                    plantShin.rotation.x = 0.28;
+                    kickLeg.rotation.x = THREE.MathUtils.lerp(0.85, -0.78, p);
+                    kickShin.rotation.x = THREE.MathUtils.lerp(0.95, 0.05, p);
+                    kickerTorso.rotation.x = THREE.MathUtils.lerp(-0.08, 0.22, p);
+                }
+            } else {
+                // Phase 4: Smooth follow-through
+                const f = Math.min(1, followRatio);
+                kickLeg.rotation.x = THREE.MathUtils.lerp(-0.78, -0.25, f);
+                kickShin.rotation.x = THREE.MathUtils.lerp(0.05, 0.2, f);
+                plantLeg.rotation.x = THREE.MathUtils.lerp(-0.22, 0, f);
+                plantShin.rotation.x = THREE.MathUtils.lerp(0.28, 0, f);
+                balanceArm.rotation.z = THREE.MathUtils.lerp(armDir * 0.75, armDir * 0.15, f);
+                kickerTorso.rotation.x = THREE.MathUtils.lerp(0.22, 0.04, f);
+            }
+        }
+
+        function animateAction(arcHeight) {
+            const runFrames = 22;
+            const kickFrames = 14;
+            const impactFrame = runFrames + kickFrames; // Ball launches on exact leg impact!
+            const flightFrames = 44;
+            const totalFrames = impactFrame + flightFrames;
+
+            let saved = false;
+            let woodworkBounced = false;
+            let deflectVel = new THREE.Vector3();
+
+            function step() {
+                animProgress++;
+
+                if (animProgress <= totalFrames) {
+                    const runRatio = Math.min(1, animProgress / runFrames);
+                    const kickRatio = animProgress <= runFrames ? 0 : Math.min(1, (animProgress - runFrames) / kickFrames);
+                    const followRatio = animProgress <= impactFrame ? 0 : (animProgress - impactFrame) / flightFrames;
+                    updateKickerPose(runRatio, kickRatio, followRatio);
+
+                    // Predict where ball crosses goalkeeper plane (z = 0.5) and dive with arms extended in front
+                    if (animProgress >= runFrames + 6) {
+                        const gkSpeed = gkAttemptTopCorner ? 0.27 : 0.24;
+                        goalkeeper.position.x += (gkTargetX - goalkeeper.position.x) * gkSpeed;
+
+                        if (gkTargetX !== 0) {
+                            const rotZ = gkTargetX > 0
+                                ? (gkAttemptTopCorner ? -Math.PI / 3.1 : -Math.PI / 4.5)
+                                : (gkAttemptTopCorner ? Math.PI / 3.1 : Math.PI / 4.5);
+                            goalkeeper.rotation.z = THREE.MathUtils.lerp(goalkeeper.rotation.z, rotZ, 0.14);
+                            goalkeeper.position.y = THREE.MathUtils.lerp(goalkeeper.position.y, gkTargetY, 0.14);
+                            if (gkLeftArm && gkRightArm) {
+                                // Left arm (-X) rotates negatively outward; Right arm (+X) rotates positively outward
+                                // Forward X rotation (0.28) keeps both arms/gloves clearly in front of the torso layer
+                                const leadOut = gkAttemptTopCorner ? 2.25 : 1.55;
+                                const trailOut = gkAttemptTopCorner ? 1.45 : 0.85;
+                                gkLeftArm.rotation.z = THREE.MathUtils.lerp(gkLeftArm.rotation.z, gkTargetX < 0 ? -leadOut : -trailOut, 0.18);
+                                gkRightArm.rotation.z = THREE.MathUtils.lerp(gkRightArm.rotation.z, gkTargetX > 0 ? leadOut : trailOut, 0.18);
+                                gkLeftArm.rotation.x = THREE.MathUtils.lerp(gkLeftArm.rotation.x, 0.28, 0.18);
+                                gkRightArm.rotation.x = THREE.MathUtils.lerp(gkRightArm.rotation.x, 0.28, 0.18);
+                            }
+                        } else {
+                            goalkeeper.position.y = THREE.MathUtils.lerp(goalkeeper.position.y, gkTargetY, 0.14);
+                            if (gkLeftArm && gkRightArm) {
+                                gkLeftArm.rotation.z = THREE.MathUtils.lerp(gkLeftArm.rotation.z, -1.35, 0.16);
+                                gkRightArm.rotation.z = THREE.MathUtils.lerp(gkRightArm.rotation.z, 1.35, 0.16);
+                                gkLeftArm.rotation.x = THREE.MathUtils.lerp(gkLeftArm.rotation.x, 0.25, 0.16);
+                                gkRightArm.rotation.x = THREE.MathUtils.lerp(gkRightArm.rotation.x, 0.25, 0.16);
+                            }
+                        }
+                    }
+
+                    // Ball moves ONLY after exact leg impact
+                    if (animProgress >= impactFrame) {
+                        const tVal = (animProgress - impactFrame) / flightFrames;
+                        if (!saved && !woodworkBounced) {
+                            ball.position.x = ballStartPos.x + (ballTargetPos.x - ballStartPos.x) * tVal;
+                            ball.position.z = ballStartPos.z + (ballTargetPos.z - ballStartPos.z) * tVal;
+                            ball.position.y = ballStartPos.y + (ballTargetPos.y - ballStartPos.y) * tVal + Math.sin(tVal * Math.PI) * arcHeight;
+
+                            ball.rotation.x -= 0.34;
+                            ball.rotation.z -= (ballTargetPos.x * 0.05);
+
+                            if (hitWoodwork && ball.position.z <= 0.45) {
+                                woodworkBounced = true;
+                                currentShotResult = "miss";
+                                deflectVel.set((ball.position.x > 0 ? -0.14 : 0.14), 0.12, 0.28);
+                            } else if (ball.position.z <= 1.45 && ball.position.z >= -0.85) {
+                                const canSave = !gkAttemptTopCorner || allowTopCornerSave;
+                                if (canSave && checkBallHitsGoalkeeper()) {
+                                    saved = true;
+                                    currentShotResult = "save";
+                                    deflectVel.set((ball.position.x - goalkeeper.position.x) * 0.15, 0.08, 0.25);
+                                }
+                            }
+                        } else {
+                            ball.position.add(deflectVel);
+                            deflectVel.y -= 0.015;
+                            if (ball.position.y < 0.4) { ball.position.y = 0.4; deflectVel.y *= -0.4; }
+                            ball.rotation.x += 0.25;
+                        }
+                    }
+
+                    requestAnimationFrame(step);
+                } else {
+                    processResult();
+                }
+            }
+            step();
+        }
+
+        function processResult() {
+            let msg = ""; let color = ""; let scored = false;
+
+            if (currentShotResult === "goal") {
+                msg = t('goal'); color = "#00FF00"; scored = true;
+            } else if (currentShotResult === "save") {
+                msg = t('save'); color = "#FFD700";
+            } else {
+                msg = t('miss'); color = "#FF0000";
+            }
+
+            const msgBox = document.getElementById('message-box');
+            msgBox.innerText = msg; msgBox.style.color = color;
+            msgBox.classList.add('show');
+
+            if (matchState.isPlayerTurn) {
+                matchState.playerShots++;
+                if (scored) matchState.playerScore++;
+                matchState.playerHistory.push(scored ? 1 : 0);
+            } else {
+                matchState.aiShots++;
+                if (scored) matchState.aiScore++;
+                matchState.aiHistory.push(scored ? 1 : 0);
+            }
+
+            updateHUDScore();
+
+            setTimeout(() => {
+                msgBox.classList.remove('show');
+                document.getElementById('turn-indicator').style.display = 'block';
+                checkMatchEnd();
+            }, 1800);
+        }
+
+        function checkMatchEnd() {
+            let pScore = matchState.playerScore; let aScore = matchState.aiScore;
+            let pShots = matchState.playerShots; let aShots = matchState.aiShots;
+            let pRem = 5 - pShots; let aRem = 5 - aShots;
+
+            let matchOver = false;
+            let playerWins = false;
+            let isDraw = false;
+
+            if (!matchState.suddenDeath) {
+                if (pShots === 5 && aShots === 5) {
+                    if (pScore === aScore) {
+                        if (tournamentPhase === 'GROUP') {
+                            // No sudden death in Group Stage: match ends in a draw
+                            matchOver = true;
+                            isDraw = true;
+                        } else {
+                            matchState.suddenDeath = true;
+                            showMessageOverlay(t('suddenDeath'), "#FFD700", 1800);
+                        }
+                    } else {
+                        matchOver = true; playerWins = pScore > aScore;
+                    }
+                } else {
+                    if (pScore > aScore + aRem) { matchOver = true; playerWins = true; }
+                    if (aScore > pScore + pRem) { matchOver = true; playerWins = false; }
+                }
+            } else {
+                if (pShots === aShots) {
+                    if (pScore > aScore) { matchOver = true; playerWins = true; }
+                    if (aScore > pScore) { matchOver = true; playerWins = false; }
+                }
+            }
+
+            if (matchOver) {
+                matchState.roundActive = false;
+                if (isDraw) {
+                    showMessageOverlay(t('draw'), "#FFD700", 2200);
+                } else {
+                    showMessageOverlay(playerWins ? t('youWin') : t('youLose'), playerWins ? "#00FF00" : "#FF0000", 2200);
+                }
+                setTimeout(() => {
+                    if (tournamentPhase === 'GROUP') {
+                        completeGroupMatchday(playerWins, pScore, aScore, isDraw);
+                    } else {
+                        if (playerWins) advanceKnockout(pScore, aScore);
+                        else showResultScreen(false, t('eliminatedKnockout'), 'eliminatedKnockout');
+                    }
+                }, 2200);
+            } else {
+                matchState.isPlayerTurn = !matchState.isPlayerTurn;
+                prepareTurn();
+            }
+        }
+
+        function getTeamStrength(tm) {
+            if (!tm) return 0;
+            if (ELITE_TEAMS.has(tm.en)) return 2;
+            if (HARD_TEAMS.has(tm.en)) return 1;
+            return 0;
+        }
+
+        function simulateTiebreakerScore(t1, t2, allowDraw) {
+            const st1 = getTeamStrength(t1);
+            const st2 = getTeamStrength(t2);
+            let s1 = Math.floor(Math.random() * 3) + 2; // 2..4
+            let s2 = Math.floor(Math.random() * 3) + 2; // 2..4
+            if (st1 > st2 && Math.random() < 0.72) s1 = Math.min(5, s1 + 1);
+            else if (st2 > st1 && Math.random() < 0.72) s2 = Math.min(5, s2 + 1);
+            if (!allowDraw && s1 === s2) {
+                if (st1 > st2 && Math.random() < 0.8) s1++;
+                else if (st2 > st1 && Math.random() < 0.8) s2++;
+                else if (Math.random() > 0.5) s1++;
+                else s2++;
+            }
+            return [s1, s2];
+        }
+
+        function completeGroupMatchday(playerWins, pScore, aScore, isDraw) {
+            // Record all matches for currentMatchday across all groups
+            groups.forEach(grp => {
+                const mdMatches = grp.schedule[currentMatchday] || [];
+                mdMatches.forEach(([t1, t2]) => {
+                    let s1, s2;
+                    if (t1.en === playerTeam.en && t2.en === aiTeam.en) {
+                        s1 = pScore; s2 = aScore;
+                    } else if (t2.en === playerTeam.en && t1.en === aiTeam.en) {
+                        s1 = aScore; s2 = pScore;
+                    } else {
+                        // Simulate AI vs AI group match (draws allowed, hard teams favored)
+                        [s1, s2] = simulateTiebreakerScore(t1, t2, true);
+                    }
+
+                    const r1 = grp.rows[t1.en];
+                    const r2 = grp.rows[t2.en];
+                    r1.p++; r2.p++;
+                    r1.gf += s1; r1.ga += s2;
+                    r2.gf += s2; r2.ga += s1;
+                    if (s1 > s2) { r1.w++; r1.pts += 3; r2.l++; }
+                    else if (s2 > s1) { r2.w++; r2.pts += 3; r1.l++; }
+                    else { r1.d++; r2.d++; r1.pts += 1; r2.pts += 1; }
+                });
+            });
+
+            currentMatchday++;
+            const totalMatchdays = groups[userGroupIndex].schedule.length;
+
+            if (currentMatchday < totalMatchdays) {
+                renderBracketScreen();
+                showScreen('screen-bracket');
+            } else {
+                // Group stage finished — build Knockout Bracket strictly from group qualifiers
+                transitionToKnockout();
+            }
+        }
+
+        function transitionToKnockout() {
+            const tour = selectedTournament;
+            const targetSize = tour.knockoutStart;
+
+            const topTwo = [];
+            const thirdPlaced = [];
+
+            groups.forEach(grp => {
+                const sorted = getSortedStandings(grp);
+                if (sorted[0]) topTwo.push(sorted[0]);
+                if (sorted[1]) topTwo.push(sorted[1]);
+                if (sorted[2]) thirdPlaced.push(sorted[2]);
+            });
+
+            // Sort 3rd placed teams by pts, gd, gf
+            thirdPlaced.sort((a, b) => {
+                if (b.pts !== a.pts) return b.pts - a.pts;
+                const gd = (b.gf - b.ga) - (a.gf - a.ga);
+                if (gd !== 0) return gd;
+                return b.gf - a.gf;
+            });
+
+            const neededThirds = Math.max(0, targetSize - topTwo.length);
+            const qualifiers = [...topTwo, ...thirdPlaced.slice(0, neededThirds)].map(r => r.team);
+
+            pendingKnockoutQualifiers = qualifiers;
+            playerQualifiedForKO = qualifiers.some(tm => tm.en === playerTeam.en);
+            tournamentPhase = 'GROUP_COMPLETE';
+
+            renderBracketScreen();
+            showScreen('screen-bracket');
+        }
+
+        function finalizeTransitionToKnockout() {
+            const qualifiers = pendingKnockoutQualifiers || [];
+            // Shuffle knockout bracket while ensuring hard teams face player in knockout rounds
+            tournamentPhase = 'KNOCKOUT';
+            const otherQualifiers = qualifiers.filter(tm => tm.en !== playerTeam.en);
+            const hardQuals = shuffleArray(otherQualifiers.filter(tm => ELITE_TEAMS.has(tm.en)))
+                .concat(shuffleArray(otherQualifiers.filter(tm => !ELITE_TEAMS.has(tm.en) && HARD_TEAMS.has(tm.en))));
+            const restQuals = shuffleArray(otherQualifiers.filter(tm => !HARD_TEAMS.has(tm.en)));
+            const seeded = [...hardQuals, ...restQuals];
+
+            if (seeded.length > 0) {
+                const firstOpp = seeded.shift();
+                tournamentBracket = [playerTeam, firstOpp, ...shuffleArray(seeded)];
+            } else {
+                tournamentBracket = [playerTeam];
+            }
+
+            // Build full knockoutRounds tree
+            knockoutRounds = [];
+            currentKnockoutRoundIdx = 0;
+            let count = tournamentBracket.length;
+            let rIdx = 0;
+            while (count >= 2) {
+                const matches = [];
+                for (let i = 0; i < count; i += 2) {
+                    matches.push({
+                        t1: rIdx === 0 ? tournamentBracket[i] : null,
+                        t2: rIdx === 0 ? tournamentBracket[i + 1] : null,
+                        winner: null,
+                        s1: null,
+                        s2: null
+                    });
+                }
+                knockoutRounds.push(matches);
+                count = count / 2;
+                rIdx++;
+            }
+
+            renderBracketScreen();
+            showScreen('screen-bracket');
+        }
+
+        function advanceKnockout(pScore, aScore) {
+            const curRound = knockoutRounds[currentKnockoutRoundIdx];
+            const newBracket = [];
+
+            for (let i = 0; i < curRound.length; i++) {
+                const m = curRound[i];
+                if ((m.t1 && m.t1.en === playerTeam.en) || (m.t2 && m.t2.en === playerTeam.en)) {
+                    m.winner = playerTeam;
+                    if (m.t1.en === playerTeam.en) { m.s1 = pScore; m.s2 = aScore; }
+                    else { m.s1 = aScore; m.s2 = pScore; }
+                } else {
+                    let [s1, s2] = simulateTiebreakerScore(m.t1, m.t2, false);
+                    m.s1 = s1; m.s2 = s2;
+                    m.winner = s1 > s2 ? m.t1 : m.t2;
+                }
+                newBracket.push(m.winner);
+            }
+
+            if (currentKnockoutRoundIdx + 1 < knockoutRounds.length) {
+                const nextRound = knockoutRounds[currentKnockoutRoundIdx + 1];
+                for (let i = 0; i < nextRound.length; i++) {
+                    nextRound[i].t1 = curRound[i * 2].winner;
+                    nextRound[i].t2 = curRound[i * 2 + 1].winner;
+                }
+            }
+
+            currentKnockoutRoundIdx++;
+            tournamentBracket = newBracket;
+
+            if (tournamentBracket.length === 1) {
+                showResultScreen(true, '', null);
+            } else {
+                renderBracketScreen();
+                showScreen('screen-bracket');
+            }
+        }
+
+        function showResultScreen(isChampion, reason, reasonKey) {
+            lastResultState = { isChampion, reasonKey: reasonKey || null };
+            const wrap = document.getElementById('result-content');
+            const tInfo = I18N[currentLang].tournaments[selectedTournament.id];
+            const bracketSummary = tournamentPhase === 'KNOCKOUT' ? renderKnockoutBracketHTML() : '';
+            if (isChampion) {
+                wrap.style.maxWidth = '820px';
+                wrap.innerHTML = `
+                    <div style="font-size:4.5rem;">🏆</div>
+                    <h1 style="font-size:2.8rem; color:#FFD700; margin-bottom:10px;">${t('champion')}</h1>
+                    <h2 style="color:#fff;">${getTeamDisplayName(playerTeam)} ${t('wonTrophy')} — ${tInfo.name}!</h2>
+                    <img src="${playerTeam.flag}" style="width:180px; border:4px solid #FFD700; border-radius:10px; margin:20px auto; display:block;">
+                    <button class="btn" onclick="goHome()">${t('playAgain')}</button>
+                    ${bracketSummary}
+                `;
+            } else {
+                wrap.style.maxWidth = tournamentPhase === 'KNOCKOUT' ? '820px' : '560px';
+                wrap.innerHTML = `
+                    <h1 style="font-size:2.5rem; color:#e94560; margin-bottom:12px;">${t('gameOver')}</h1>
+                    <p style="font-size:1.2rem; color:#cbd5e1; margin-bottom:24px;">${reason}</p>
+                    <button class="btn" onclick="goHome()">${t('playAgain')}</button>
+                    ${bracketSummary}
+                `;
+            }
+            showScreen('screen-result');
+        }
+
+        function showMessageOverlay(text, color, duration) {
+            const msgBox = document.getElementById('message-box');
+            msgBox.innerText = text; msgBox.style.color = color;
+            msgBox.classList.add('show');
+            setTimeout(() => msgBox.classList.remove('show'), Math.max(300, duration - 300));
+        }
+
+        // --- Three.js Setup (ORIGINAL INTACT) ---
+        function init3D() {
+            const container = document.getElementById('game-canvas');
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x87CEEB);
+            scene.fog = new THREE.Fog(0x87CEEB, 20, 100);
+
+            camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.set(0, 3, 20); camera.lookAt(0, 1, 0);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.shadowMap.enabled = true;
+            container.appendChild(renderer.domElement);
+
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.6); scene.add(ambientLight);
+            const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
+            dirLight.position.set(10, 20, 10); dirLight.castShadow = true; scene.add(dirLight);
+
+            createPitch(); createGoal(); createBall(); createGoalkeeper(); createKicker(); createStadiumEnvironment();
+
+            raycaster = new THREE.Raycaster(); mouse = new THREE.Vector2();
+            window.addEventListener('resize', () => {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            });
+            window.addEventListener('pointerdown', handlePointerDown);
+
+            animateLoop();
+        }
+
+        function createPitch() {
+            const canvas = document.createElement('canvas'); canvas.width = 512; canvas.height = 512;
+            const context = canvas.getContext('2d');
+            context.fillStyle = '#2E8B57'; context.fillRect(0, 0, 512, 512);
+            context.fillStyle = '#3CB371'; for (let i = 0; i < 512; i += 64) context.fillRect(i, 0, 32, 512);
+            const grassTex = new THREE.CanvasTexture(canvas); grassTex.wrapS = THREE.RepeatWrapping; grassTex.wrapT = THREE.RepeatWrapping; grassTex.repeat.set(20, 20);
+
+            const plane = new THREE.Mesh(new THREE.PlaneGeometry(100, 100), new THREE.MeshStandardMaterial({ map: grassTex, roughness: 0.8 }));
+            plane.rotation.x = -Math.PI / 2; plane.receiveShadow = true; scene.add(plane);
+
+            const lineMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+            const spot = new THREE.Mesh(new THREE.CircleGeometry(0.2, 32), lineMat); spot.rotation.x = -Math.PI / 2; spot.position.set(0, 0.01, 12); scene.add(spot);
+            const boxLine = new THREE.Mesh(new THREE.PlaneGeometry(16, 0.2), lineMat); boxLine.rotation.x = -Math.PI / 2; boxLine.position.set(0, 0.01, 14); scene.add(boxLine);
+        }
+
+        function createGoal() {
+            goalGroup = new THREE.Group();
+            const postMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.2, metalness: 0.1 });
+            const postGeo = new THREE.CylinderGeometry(0.15, 0.15, 5, 16);
+            const lp = new THREE.Mesh(postGeo, postMat); lp.position.set(-5, 2.5, 0); lp.castShadow = true; goalGroup.add(lp);
+            const rp = new THREE.Mesh(postGeo, postMat); rp.position.set(5, 2.5, 0); rp.castShadow = true; goalGroup.add(rp);
+            const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 10.3, 16), postMat); bar.rotation.z = Math.PI / 2; bar.position.set(0, 5, 0); bar.castShadow = true; goalGroup.add(bar);
+
+            const netCanvas = document.createElement('canvas'); netCanvas.width = 256; netCanvas.height = 128; const ctx = netCanvas.getContext('2d');
+            ctx.strokeStyle = 'rgba(255,255,255,0.65)'; ctx.lineWidth = 2;
+            for (let i = 0; i <= 256; i += 12) { ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, 128); ctx.stroke(); }
+            for (let j = 0; j <= 128; j += 12) { ctx.beginPath(); ctx.moveTo(0, j); ctx.lineTo(256, j); ctx.stroke(); }
+            const netTex = new THREE.CanvasTexture(netCanvas); netTex.wrapS = THREE.RepeatWrapping; netTex.wrapT = THREE.RepeatWrapping;
+            const netMat = new THREE.MeshBasicMaterial({ map: netTex, transparent: true, side: THREE.DoubleSide, depthWrite: false });
+
+            const backNet = new THREE.Mesh(new THREE.PlaneGeometry(10, 5), netMat); backNet.position.set(0, 2.5, -2.2); goalGroup.add(backNet);
+            const topNet = new THREE.Mesh(new THREE.PlaneGeometry(10, 2.2), netMat); topNet.rotation.x = Math.PI / 2; topNet.position.set(0, 5, -1.1); goalGroup.add(topNet);
+            const leftNet = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 5), netMat); leftNet.rotation.y = Math.PI / 2; leftNet.position.set(-5, 2.5, -1.1); goalGroup.add(leftNet);
+            const rightNet = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 5), netMat); rightNet.rotation.y = Math.PI / 2; rightNet.position.set(5, 2.5, -1.1); goalGroup.add(rightNet);
+
+            scene.add(goalGroup);
+
+            invisibleTargetPlane = new THREE.Mesh(new THREE.PlaneGeometry(20, 10), new THREE.MeshBasicMaterial({ visible: false }));
+            invisibleTargetPlane.position.set(0, 2.5, 0); scene.add(invisibleTargetPlane);
+        }
+
+        function createBall() {
+            const canvas = document.createElement('canvas'); canvas.width = 256; canvas.height = 256; const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, 256, 256);
+            ctx.fillStyle = '#1a1a2e';
+            const spots = [[64, 64], [192, 64], [128, 128], [64, 192], [192, 192], [128, 24], [128, 232]];
+            spots.forEach(([x, y]) => {
+                ctx.beginPath(); ctx.arc(x, y, 24, 0, Math.PI * 2); ctx.fill();
+            });
+            ball = new THREE.Mesh(new THREE.SphereGeometry(0.38, 32, 32), new THREE.MeshStandardMaterial({ map: new THREE.CanvasTexture(canvas), roughness: 0.35 }));
+            ball.castShadow = true; scene.add(ball);
+        }
+
+        function createGoalkeeper() {
+            goalkeeper = new THREE.Group();
+            gkHitParts = [];
+
+            const jerseyMat = new THREE.MeshStandardMaterial({ color: 0x00a8ff, roughness: 0.5 });
+            const trimMat = new THREE.MeshStandardMaterial({ color: 0x0b1f3a, roughness: 0.6 });
+            const shortsMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.6 });
+            const skinMat = new THREE.MeshStandardMaterial({ color: 0xf1c27d, roughness: 0.6 });
+            const hairMat = new THREE.MeshStandardMaterial({ color: 0x1f1b18, roughness: 0.8 });
+            const gloveMat = new THREE.MeshStandardMaterial({ color: 0xfefefe, roughness: 0.35 });
+            const sockMat = new THREE.MeshStandardMaterial({ color: 0x00a8ff, roughness: 0.5 });
+            const bootMat = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.4 });
+
+            [-0.25, 0.25].forEach(xPos => {
+                const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.13, 0.55, 12), shortsMat);
+                thigh.position.set(xPos, 0.85, 0); thigh.castShadow = true; goalkeeper.add(thigh); gkHitParts.push(thigh);
+
+                const shin = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.1, 0.55, 12), sockMat);
+                shin.position.set(xPos, 0.35, 0); shin.castShadow = true; goalkeeper.add(shin); gkHitParts.push(shin);
+
+                const boot = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.14, 0.38), bootMat);
+                boot.position.set(xPos, 0.07, 0.06); boot.castShadow = true; goalkeeper.add(boot); gkHitParts.push(boot);
+            });
+
+            const waist = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.28, 0.42), shortsMat);
+            waist.position.set(0, 1.12, 0); waist.castShadow = true; goalkeeper.add(waist); gkHitParts.push(waist);
+
+            const torso = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.92, 0.44), jerseyMat);
+            torso.position.set(0, 1.68, 0); torso.castShadow = true; goalkeeper.add(torso); gkHitParts.push(torso);
+
+            const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.16, 0.45), trimMat);
+            stripe.position.set(0, 1.72, 0); goalkeeper.add(stripe); gkHitParts.push(stripe);
+
+            const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 0.18, 12), skinMat);
+            neck.position.set(0, 2.22, 0); goalkeeper.add(neck); gkHitParts.push(neck);
+
+            const head = new THREE.Mesh(new THREE.SphereGeometry(0.27, 16, 16), skinMat);
+            head.position.set(0, 2.48, 0); head.castShadow = true; goalkeeper.add(head); gkHitParts.push(head);
+
+            const hair = new THREE.Mesh(new THREE.SphereGeometry(0.28, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), hairMat);
+            hair.position.set(0, 2.52, -0.02); goalkeeper.add(hair); gkHitParts.push(hair);
+
+            [-1, 1].forEach(dir => {
+                const armGroup = new THREE.Group();
+                armGroup.position.set(dir * 0.54, 2.02, 0.08);
+                armGroup.rotation.z = dir * 0.35;
+
+                const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.11, 0.42, 12), jerseyMat);
+                sleeve.position.set(0, -0.18, 0); sleeve.castShadow = true; armGroup.add(sleeve); gkHitParts.push(sleeve);
+
+                const forearm = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.09, 0.42, 12), skinMat);
+                forearm.position.set(0, -0.56, 0); forearm.castShadow = true; armGroup.add(forearm); gkHitParts.push(forearm);
+
+                const glove = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.24, 0.16), gloveMat);
+                glove.position.set(0, -0.84, 0.02); glove.castShadow = true; armGroup.add(glove); gkHitParts.push(glove);
+
+                if (dir === -1) gkLeftArm = armGroup; else gkRightArm = armGroup;
+                goalkeeper.add(armGroup);
+            });
+
+            goalkeeper.position.set(0, 0, 0.5); scene.add(goalkeeper);
+        }
+
+        function createStadiumEnvironment() {
+            scene.background = new THREE.Color(0x0b162c);
+            scene.fog = new THREE.Fog(0x0b162c, 35, 130);
+
+            const crowdCanvas = document.createElement('canvas'); crowdCanvas.width = 512; crowdCanvas.height = 256;
+            const cctx = crowdCanvas.getContext('2d');
+            cctx.fillStyle = '#1f2937'; cctx.fillRect(0, 0, 512, 256);
+            const crowdColors = ['#ef4444', '#3b82f6', '#facc15', '#10b981', '#f97316', '#ffffff', '#e879f9'];
+            for (let y = 8; y < 256; y += 10) {
+                cctx.fillStyle = '#111827';
+                cctx.fillRect(0, y + 4, 512, 3);
+                for (let x = 4; x < 512; x += 8) {
+                    cctx.fillStyle = crowdColors[Math.floor(Math.random() * crowdColors.length)];
+                    cctx.fillRect(x, y, 5, 5);
+                }
+            }
+            const crowdTex = new THREE.CanvasTexture(crowdCanvas);
+            crowdTex.wrapS = THREE.RepeatWrapping; crowdTex.wrapT = THREE.RepeatWrapping;
+            crowdTex.repeat.set(8, 2);
+            const standMat = new THREE.MeshStandardMaterial({ map: crowdTex, roughness: 0.9 });
+            const concreteMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.8 });
+
+            const lowerTier = new THREE.Mesh(new THREE.BoxGeometry(84, 7, 10), standMat);
+            lowerTier.position.set(0, 3.5, -18); lowerTier.rotation.x = -0.25; scene.add(lowerTier);
+
+            const upperTier = new THREE.Mesh(new THREE.BoxGeometry(92, 10, 12), standMat);
+            upperTier.position.set(0, 11, -26); upperTier.rotation.x = -0.32; scene.add(upperTier);
+
+            const roof = new THREE.Mesh(new THREE.BoxGeometry(96, 1.5, 16), concreteMat);
+            roof.position.set(0, 18.5, -24); roof.rotation.x = 0.12; scene.add(roof);
+
+            [-36, 36].forEach(xSide => {
+                const sideStand = new THREE.Mesh(new THREE.BoxGeometry(10, 12, 70), standMat);
+                sideStand.position.set(xSide, 6, 0);
+                sideStand.rotation.z = xSide < 0 ? -0.35 : 0.35;
+                scene.add(sideStand);
+            });
+
+            [-28, 28].forEach(xLight => {
+                const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.6, 26, 8), concreteMat);
+                pole.position.set(xLight, 13, -28); scene.add(pole);
+
+                const lightPanel = new THREE.Mesh(
+                    new THREE.BoxGeometry(6, 2.5, 0.8),
+                    new THREE.MeshBasicMaterial({ color: 0xfffbeb })
+                );
+                lightPanel.position.set(xLight, 25, -27.5);
+                lightPanel.lookAt(0, 0, 0);
+                scene.add(lightPanel);
+            });
+
+            const boardCanvas = document.createElement('canvas'); boardCanvas.width = 1024; boardCanvas.height = 128; const ctx = boardCanvas.getContext('2d');
+            let grad = ctx.createLinearGradient(0, 0, 1024, 0); grad.addColorStop(0, "#e11d48"); grad.addColorStop(0.5, "#4f46e5"); grad.addColorStop(1, "#e11d48");
+            ctx.fillStyle = grad; ctx.fillRect(0, 0, 1024, 128); ctx.fillStyle = '#FFF'; ctx.font = 'bold 56px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('TIEBALL', 512, 82);
+            const boardTex = new THREE.CanvasTexture(boardCanvas);
+            boardTex.wrapS = THREE.RepeatWrapping; boardTex.repeat.set(3, 1);
+            const board = new THREE.Mesh(new THREE.PlaneGeometry(66, 2.4), new THREE.MeshBasicMaterial({ map: boardTex }));
+            board.position.set(0, 1.2, -10); scene.add(board);
+        }
+
+        function createKicker() {
+            kicker = new THREE.Group();
+            kickerJerseyMat = new THREE.MeshStandardMaterial({ color: 0xe94560, roughness: 0.5 });
+            const shortsMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6 });
+            const skinMat = new THREE.MeshStandardMaterial({ color: 0xf1c27d, roughness: 0.6 });
+            const hairMat = new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.8 });
+            kickerSockMat = new THREE.MeshStandardMaterial({ color: 0xe94560, roughness: 0.5 });
+            const bootMat = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.4 });
+
+            kickerTorso = new THREE.Group();
+            kickerJerseyMesh = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.86, 0.4), kickerJerseyMat);
+            kickerJerseyMesh.position.set(0, 1.52, 0); kickerJerseyMesh.castShadow = true; kickerTorso.add(kickerJerseyMesh);
+
+            const shorts = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.3, 0.38), shortsMat);
+            shorts.position.set(0, 1.0, 0); shorts.castShadow = true; kickerTorso.add(shorts);
+
+            const head = new THREE.Mesh(new THREE.SphereGeometry(0.24, 16, 16), skinMat);
+            head.position.set(0, 2.22, 0); head.castShadow = true; kickerTorso.add(head);
+
+            const hair = new THREE.Mesh(new THREE.SphereGeometry(0.25, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), hairMat);
+            hair.position.set(0, 2.26, 0.02); kickerTorso.add(hair);
+
+            kickerLeftArm = new THREE.Group(); kickerLeftArm.position.set(-0.48, 1.88, 0); kickerLeftArm.rotation.z = 0.15;
+            const lSleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.1, 0.38, 10), kickerJerseyMat);
+            lSleeve.position.set(0, -0.18, 0); kickerLeftArm.add(lSleeve);
+            const lForearm = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.08, 0.38, 10), skinMat);
+            lForearm.position.set(0, -0.52, 0); kickerLeftArm.add(lForearm);
+            kickerTorso.add(kickerLeftArm);
+
+            kickerRightArm = new THREE.Group(); kickerRightArm.position.set(0.48, 1.88, 0); kickerRightArm.rotation.z = -0.15;
+            const rSleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.1, 0.38, 10), kickerJerseyMat);
+            rSleeve.position.set(0, -0.18, 0); kickerRightArm.add(rSleeve);
+            const rForearm = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.08, 0.38, 10), skinMat);
+            rForearm.position.set(0, -0.52, 0); kickerRightArm.add(rForearm);
+            kickerTorso.add(kickerRightArm);
+            kicker.add(kickerTorso);
+
+            function buildLeg(xOffset) {
+                const hip = new THREE.Group();
+                hip.position.set(xOffset, 0.96, 0);
+                const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.11, 0.48, 10), shortsMat);
+                thigh.position.set(0, -0.24, 0); thigh.castShadow = true; hip.add(thigh);
+
+                const knee = new THREE.Group();
+                knee.position.set(0, -0.48, 0);
+                const shin = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.09, 0.46, 10), kickerSockMat);
+                shin.position.set(0, -0.22, 0); shin.castShadow = true; knee.add(shin);
+                const boot = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.12, 0.34), bootMat);
+                boot.position.set(0, -0.44, -0.06); boot.castShadow = true; knee.add(boot);
+                hip.add(knee);
+                return { hip, knee };
+            }
+
+            const leftLegParts = buildLeg(-0.2);
+            kickerLeftLeg = leftLegParts.hip; kickerLeftShin = leftLegParts.knee;
+            kicker.add(kickerLeftLeg);
+
+            const rightLegParts = buildLeg(0.2);
+            kickerRightLeg = rightLegParts.hip; kickerRightShin = rightLegParts.knee;
+            kicker.add(kickerRightLeg);
+
+            kicker.position.copy(kickerStartPos);
+            kicker.rotation.y = 0.2;
+            scene.add(kicker);
+        }
+
+        function reset3DPositions() {
+            ball.position.copy(ballStartPos); ball.rotation.set(0, 0, 0);
+            goalkeeper.position.set(0, 0, 0.5); goalkeeper.rotation.set(0, 0, 0);
+            if (gkLeftArm) { gkLeftArm.rotation.z = -0.35; gkLeftArm.rotation.x = 0; }
+            if (gkRightArm) { gkRightArm.rotation.z = 0.35; gkRightArm.rotation.x = 0; }
+            if (kicker) {
+                kicker.position.copy(kickerStartPos);
+                kicker.rotation.set(0, currentKickerFoot === 'left' ? -0.2 : 0.2, 0);
+                kickerTorso.rotation.set(0, 0, 0);
+                kickerLeftLeg.rotation.set(0, 0, 0);
+                kickerRightLeg.rotation.set(0, 0, 0);
+                kickerLeftShin.rotation.set(0, 0, 0);
+                kickerRightShin.rotation.set(0, 0, 0);
+                kickerLeftArm.rotation.set(0, 0, 0.15);
+                kickerRightArm.rotation.set(0, 0, -0.15);
+            }
+        }
+
+        function animateLoop() {
+            requestAnimationFrame(animateLoop);
+            if (!isAnimating && matchState.roundActive) {
+                goalkeeper.position.x = Math.sin(Date.now() * 0.003) * 0.5;
+            }
+            renderer.render(scene, camera);
+        }
+
+        // --- INIT ---
+        window.onload = () => {
+            init3D();
+            applyTranslations();
+            document.getElementById('loading').style.display = 'none';
+        };
+    </script>
+</body>
+</html>
